@@ -1,0 +1,2836 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Portfolio 3D | Nguyễn Mai Uyển Nhi – VNU-UL (Grand Neoclassical Courtroom)</title>
+
+  <!-- Google Fonts: Cormorant Garamond, Be Vietnam Pro & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'sans-serif'],
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            marble: {
+              50: '#FCFBF8',
+              100: '#F7F2EA',
+              200: '#EFE7DA',
+              300: '#E2D6C3',
+              400: '#CFC0A8',
+            },
+            walnut: {
+              600: '#6D4A32',
+              700: '#553824',
+              800: '#3E281A',
+              900: '#2A1B11',
+              950: '#19100A',
+            },
+            gilded: {
+              200: '#F7E7BE',
+              300: '#E8CC88',
+              400: '#D4AF62',
+              500: '#B58B3B',
+              600: '#8F6A25',
+            },
+            crimsonseal: {
+              700: '#7C2D2B',
+              800: '#5F201E',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Be Vietnam Pro', sans-serif;
+      background-color: #19100A;
+      color: #2A1B11;
+    }
+
+    /* 3D Canvas Container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      cursor: grab;
+      background: radial-gradient(circle at 50% 35%, #FAF7F1 0%, #EFE7DA 58%, #DCD0BC 100%);
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    /* =========================================================
+       INTRO LANDING COVER OVERLAY (NEOCLASSICAL MARBLE & WALNUT)
+       ========================================================= */
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(212, 175, 98, 0.24), transparent 50%),
+        radial-gradient(circle at 82% 80%, rgba(109, 74, 50, 0.38), transparent 52%),
+        linear-gradient(135deg, rgba(25, 16, 10, 0.95) 0%, rgba(42, 27, 17, 0.92) 52%, rgba(62, 40, 26, 0.93) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.85s;
+      cursor: pointer;
+    }
+    #intro-overlay.intro-hidden {
+      opacity: 0;
+      transform: scale(1.05);
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    /* Neoclassical Editorial Photo Frame */
+    .marble-frame {
+      background: #FCFBF8;
+      padding: 10px 10px 28px 10px;
+      border-radius: 8px;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(212, 175, 98, 0.55);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
+    }
+    .marble-frame:hover {
+      transform: translateY(-6px) rotate(0deg) scale(1.02) !important;
+      box-shadow: 0 30px 65px rgba(0, 0, 0, 0.6), 0 0 0 1.5px rgba(232, 204, 136, 0.9);
+      z-index: 25;
+    }
+
+    @keyframes scrollWheel {
+      0% { transform: translateY(0); opacity: 1; }
+      75% { transform: translateY(8px); opacity: 0.15; }
+      100% { transform: translateY(0); opacity: 0; }
+    }
+    .scroll-dot { animation: scrollWheel 1.8s ease-in-out infinite; }
+
+    /* HUD Reveal Transition */
+    .scene-hud {
+      transition: opacity 0.7s ease 0.25s, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+    }
+    body.intro-active .scene-hud {
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.intro-active #hud-navbar { transform: translateY(-16px); }
+    body.intro-active #bottom-dock { transform: translate(-50%, 16px); }
+    body.intro-active #floating-card { transform: translate(-50%, 20px); }
+
+    /* Walnut & Gold Editorial Glassmorphism */
+    .hud-panel {
+      background: rgba(34, 22, 14, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(212, 175, 98, 0.38);
+      box-shadow: 0 12px 32px rgba(20, 12, 7, 0.38);
+    }
+    .marble-card {
+      background: rgba(252, 251, 248, 0.95);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(181, 139, 59, 0.48);
+      box-shadow: 0 16px 40px -8px rgba(25, 16, 10, 0.38);
+    }
+
+    /* 3D Projected Landmark Pins */
+    .pin-3d {
+      position: fixed;
+      z-index: 15;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      transition: transform 0.2s ease, opacity 0.25s ease;
+    }
+    .pin-3d:hover {
+      transform: translate(-50%, -108%) scale(1.05);
+      z-index: 22;
+    }
+    .pin-dot { animation: goldPulse 2.4s infinite; }
+    @keyframes goldPulse {
+      0% { box-shadow: 0 0 0 0 rgba(212, 175, 98, 0.75); }
+      70% { box-shadow: 0 0 0 10px rgba(212, 175, 98, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(212, 175, 98, 0); }
+    }
+
+    /* Custom Scrollbar */
+    .custom-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #EFE7DA; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #D4AF62; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #553824; }
+
+    /* Print / Academic Dossier Mode */
+    #print-dossier {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #FCFBF8;
+      overflow-y: auto;
+    }
+    #print-dossier.active { display: block; }
+
+    @media print {
+      @page { size: A4; margin: 13mm; }
+      html, body {
+        overflow: visible !important;
+        height: auto !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #intro-overlay, #canvas-container, #pins-layer, #hud-navbar, #floating-card, #bottom-dock, #camera-controls, #content-modal, #pdf-lightbox, #print-toolbar {
+        display: none !important;
+      }
+      #print-dossier {
+        display: block !important;
+        position: static !important;
+        overflow: visible !important;
+        width: 100% !important;
+        height: auto !important;
+        background: #ffffff !important;
+      }
+      .print-break-before { page-break-before: always; break-before: page; }
+      .print-avoid-break { page-break-inside: avoid; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="intro-active antialiased selection:bg-walnut-700 selection:text-marble-50">
+
+  <!-- =========================================================
+       0. OPENING INTRO PAGE (NEOCLASSICAL COURTROOM EDITION)
+       ========================================================= -->
+  <section id="intro-overlay" onclick="enter3DScene()" aria-label="Trang giới thiệu Digital Portfolio của Nguyễn Mai Uyển Nhi">
+    <div id="intro-scroll-container" class="relative w-full h-full overflow-y-auto custom-scroll flex flex-col justify-between px-5 sm:px-10 lg:px-16 py-6 sm:py-9">
+      <!-- Top Editorial Bar -->
+      <div class="flex items-center justify-between gap-3 max-w-6xl w-full mx-auto">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-walnut-800/90 border border-gilded-400/65 text-gilded-300 flex items-center justify-center shadow">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v18" /><path d="M5 7h14" /><path d="M8 21h8" />
+              <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7z" />
+              <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7z" />
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <div class="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-gilded-300 font-semibold">VNU-UL • Grand Courtroom Edition</div>
+            <div class="text-[11px] text-marble-300/85">Học phần: Nhập môn Công nghệ số &amp; Ứng dụng AI</div>
+          </div>
+        </div>
+        <div class="hidden sm:flex items-center gap-2 font-mono text-[11px] text-marble-200/90 border border-gilded-400/35 rounded-full px-3.5 py-1.5 bg-walnut-950/50">
+          <span class="w-2 h-2 rounded-full bg-gilded-400 pin-dot"></span>
+          <span>MSSV: 25063269 • Luật Kinh doanh</span>
+        </div>
+      </div>
+
+      <!-- Main Hero Grid -->
+      <div class="max-w-6xl w-full mx-auto my-auto py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <!-- Left: Portfolio Statement -->
+        <div class="lg:col-span-6 space-y-4 sm:space-y-5 text-center lg:text-left">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gilded-500/20 border border-gilded-400/55 text-gilded-200 text-xs font-semibold tracking-wide">
+            <span>✦</span>
+            <span>ĐÂY LÀ DIGITAL PORTFOLIO CỦA TÔI</span>
+          </div>
+
+          <div class="space-y-2">
+            <h1 class="font-serif font-bold text-4xl sm:text-5xl lg:text-6xl text-marble-50 leading-[1.06] tracking-tight">
+              Nguyễn Mai Uyển Nhi
+            </h1>
+            <p class="font-serif italic text-xl sm:text-2xl text-gilded-300">
+              Sinh viên Luật Kinh doanh &amp; Tư duy Pháp lý Kỷ nguyên Số
+            </p>
+          </div>
+
+          <p class="text-xs sm:text-sm text-marble-200/90 leading-relaxed max-w-xl mx-auto lg:mx-0">
+            Xin chào! Đây là hồ sơ năng lực số tương tác 3D của tôi tại <strong>Trường Đại học Luật – ĐHQGHN (VNU-UL)</strong>.
+            Lấy cảm hứng từ <strong>Phòng Xử Án Tân Cổ Điển (Đá Cẩm Thạch – Gỗ Óc Chó – Vàng Đồng)</strong>, không gian này lưu giữ trọn vẹn
+            <strong>6 bài tập thực hành</strong>, toàn bộ <strong>hồ sơ minh chứng PDF</strong>, sở thích cá nhân và khát vọng nghề nghiệp của tôi.
+          </p>
+
+          <!-- Hobby Pills -->
+          <div class="flex flex-wrap justify-center lg:justify-start gap-2 text-[11px] font-mono text-marble-200">
+            <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-gilded-400/35">📚 Đọc sách</span>
+            <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-gilded-400/35">🎵 Chơi nhạc cụ</span>
+            <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-gilded-400/35">♟️ Cờ vua</span>
+            <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-gilded-400/35">✈️ Du lịch</span>
+          </div>
+
+          <!-- CTA Buttons -->
+          <div class="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+            <button onclick="event.stopPropagation(); enter3DScene();" class="group px-6 py-3.5 rounded-2xl bg-gradient-to-r from-gilded-500 via-gilded-400 to-gilded-500 hover:from-gilded-400 hover:to-gilded-300 text-walnut-950 font-bold text-sm shadow-xl shadow-black/40 flex items-center gap-2.5 transition transform hover:-translate-y-0.5">
+              <span>Bước vào Phòng Xử Án 3D</span>
+              <span class="transition-transform group-hover:translate-x-1">→</span>
+            </button>
+            <button onclick="event.stopPropagation(); enter3DScene('intro');" class="px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-marble-100 border border-gilded-400/45 font-semibold text-xs sm:text-sm transition">
+              Xem Hồ sơ Cá nhân
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Distinctive 3-Photo Editorial Collage + Courtroom Crest -->
+        <div class="lg:col-span-6 relative flex items-center justify-center min-h-[360px] sm:min-h-[450px]">
+          <div class="absolute w-72 h-72 sm:w-88 sm:h-88 rounded-full border border-gilded-400/30 pointer-events-none"></div>
+          <div class="absolute w-80 h-80 sm:w-[420px] sm:h-[420px] rounded-full border border-dashed border-gilded-400/18 pointer-events-none"></div>
+
+          <div class="relative w-full max-w-[530px] h-[360px] sm:h-[440px]">
+            <!-- Photo 1 (Main Featured): Portrait of Nguyen Mai Uyen Nhi -->
+            <figure class="marble-frame absolute left-0 sm:left-2 top-6 sm:top-8 w-[52%] sm:w-[50%] -rotate-3 z-20 cursor-pointer">
+              <div class="overflow-hidden rounded-[4px] aspect-[3/4] bg-walnut-900">
+                <img src="assets/portrait.jpg" alt="Chân dung Nguyễn Mai Uyển Nhi" class="w-full h-full object-cover object-top" />
+              </div>
+              <figcaption class="mt-2 flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-walnut-900 px-0.5">
+                <span class="font-semibold">Uyển Nhi</span>
+                <span class="text-gilded-600">25063269 ✦</span>
+              </figcaption>
+            </figure>
+
+            <!-- Photo 2 (Top Right): Trekking Adventure -->
+            <figure class="marble-frame absolute right-1 sm:right-2 top-0 w-[44%] sm:w-[43%] rotate-3 z-10 cursor-pointer">
+              <div class="overflow-hidden rounded-[4px] aspect-[4/3] bg-walnut-900">
+                <img src="assets/travel-trek.jpg" alt="Nguyễn Mai Uyển Nhi trekking chinh phục" class="w-full h-full object-cover object-center" />
+              </div>
+              <figcaption class="mt-1.5 flex items-center justify-between text-[10px] font-mono text-walnut-800 px-0.5">
+                <span class="font-semibold">🏔️ Trekking</span>
+                <span class="text-gilded-600">Trải nghiệm</span>
+              </figcaption>
+            </figure>
+
+            <!-- Photo 3 (Bottom Right): Vintage Film Motorbike Road Trip -->
+            <figure class="marble-frame absolute right-0 sm:right-4 bottom-0 sm:bottom-2 w-[45%] sm:w-[44%] -rotate-2 z-30 cursor-pointer">
+              <div class="overflow-hidden rounded-[4px] aspect-[4/3] bg-walnut-900">
+                <img src="assets/travel-moto.jpg" alt="Nguyễn Mai Uyển Nhi du lịch khám phá" class="w-full h-full object-cover object-top" />
+              </div>
+              <figcaption class="mt-1.5 flex items-center justify-between text-[10px] font-mono text-walnut-800 px-0.5">
+                <span class="font-semibold">🏍️ Du lịch</span>
+                <span class="text-gilded-600">Bản lĩnh</span>
+              </figcaption>
+            </figure>
+
+            <!-- Floating Mini Courtroom Medallion -->
+            <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-walnut-950/90 border border-gilded-400/60 shadow-xl absolute left-6 bottom-1 z-30">
+              <img src="assets/courtroom-hero.png" alt="Phòng Xử Án 3D" class="w-7 h-7 object-contain rounded-full bg-marble-100 p-0.5" />
+              <span class="text-[10px] font-mono text-gilded-200 font-semibold">Phòng Xử Án 3D</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Prompt -->
+      <div class="max-w-6xl w-full mx-auto flex flex-col items-center gap-2 pt-2 text-marble-200/85">
+        <div class="w-6 h-10 rounded-full border border-gilded-400/70 flex justify-center pt-2 bg-walnut-950/45 shadow">
+          <span class="w-1.5 h-2.5 rounded-full bg-gilded-300 scroll-dot"></span>
+        </div>
+        <p class="text-[11px] sm:text-xs font-mono tracking-wide text-gilded-200 text-center">
+          Nhấn chuột bất kỳ đâu hoặc cuộn xuống để chuyển sang Phòng Xử Án Tân Cổ Điển 3D
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       1. 3D NEOCLASSICAL COURTROOM CANVAS & PINS
+       ========================================================= -->
+  <div id="canvas-container" aria-label="Không gian 3D Phòng Xử Án Tân Cổ Điển"></div>
+  <div id="pins-layer" class="scene-hud fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- =========================================================
+       2. TOP ACADEMIC HUD NAVBAR (WALNUT & ANTIQUE GOLD)
+       ========================================================= -->
+  <header id="hud-navbar" class="scene-hud fixed top-3 left-3 right-3 z-30 hud-panel rounded-2xl px-3.5 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-marble-100">
+    <!-- Left: Judicial Crest -->
+    <div class="flex items-center gap-3 cursor-pointer" onclick="resetOverview()">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-walnut-700 to-walnut-950 border border-gilded-400/65 text-gilded-300 flex items-center justify-center shadow-inner shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18" /><path d="M5 7h14" /><path d="M8 21h8" />
+          <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7z" />
+          <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7z" />
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="flex items-center gap-2">
+          <span class="font-serif font-bold text-base sm:text-lg tracking-wide text-marble-50">VNU-UL <span class="text-gilded-400 font-normal">|</span> DIGITAL PORTFOLIO</span>
+        </div>
+        <p class="text-[11px] text-marble-300 font-normal">Nguyễn Mai Uyển Nhi • 25063269 • Luật Kinh doanh</p>
+      </div>
+    </div>
+
+    <!-- Center: Navigation Tabs -->
+    <nav class="hidden lg:flex items-center gap-1 bg-walnut-950/65 p-1 rounded-xl border border-gilded-400/25">
+      <button onclick="showIntroOverlay()" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-medium text-gilded-300 hover:bg-white/5 transition" title="Xem lại trang bìa giới thiệu">Trang bìa</button>
+      <button onclick="closeModal(); resetOverview();" id="nav-overview" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-medium text-marble-100 hover:text-gilded-300 hover:bg-white/5 transition">Toàn cảnh 3D</button>
+      <button onclick="openSection('intro')" id="nav-intro" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-medium text-marble-100 hover:text-gilded-300 hover:bg-white/5 transition">Giới thiệu</button>
+      <button onclick="openSection('projects', 'bai1')" id="nav-projects" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-medium text-marble-100 hover:text-gilded-300 hover:bg-white/5 transition">Dự án (6 Bài + Zapier)</button>
+      <button onclick="openSection('reflection')" id="nav-reflection" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-medium text-marble-100 hover:text-gilded-300 hover:bg-white/5 transition">Tổng kết &amp; Rubric</button>
+    </nav>
+
+    <!-- Right: 3-Mode Lighting Switcher & PDF Export -->
+    <div class="flex items-center gap-2">
+      <button id="btn-lighting" onclick="cycleLighting()" class="px-3 py-2 rounded-xl text-xs font-medium bg-walnut-800/90 hover:bg-walnut-700 text-marble-100 border border-gilded-400/40 flex items-center gap-1.5 transition" title="Chuyển chế độ ánh sáng phòng xử án">
+        <span id="lighting-icon">☀️</span>
+        <span id="lighting-label" class="hidden sm:inline">Ánh Sáng Sảnh</span>
+      </button>
+
+      <button onclick="openPrintMode()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-gilded-600 to-gilded-500 hover:from-gilded-500 hover:to-gilded-400 text-walnut-950 border border-gilded-300/60 shadow-md flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+        <span>Xuất Hồ sơ PDF</span>
+      </button>
+
+      <button onclick="openSection('intro')" class="lg:hidden px-2.5 py-2 rounded-xl text-xs font-semibold bg-gilded-500/20 text-gilded-300 border border-gilded-400/40">
+        Mục lục
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       3. MINI CAMERA CONTROLS (RIGHT SIDE)
+       ========================================================= -->
+  <div id="camera-controls" class="scene-hud fixed right-3 top-20 z-20 flex flex-col gap-1.5">
+    <button id="btn-autorotate" onclick="toggleAutoRotate()" class="hud-panel w-10 h-10 rounded-xl text-gilded-300 hover:text-gilded-200 flex items-center justify-center text-sm transition" title="Bật/Tắt tự động xoay">⟳</button>
+    <button onclick="resetOverview()" class="hud-panel w-10 h-10 rounded-xl text-marble-100 hover:text-gilded-300 flex items-center justify-center text-sm transition" title="Đặt lại góc nhìn toàn cảnh">⌖</button>
+    <button onclick="showIntroOverlay()" class="hud-panel w-10 h-10 rounded-xl text-marble-100 hover:text-gilded-300 flex items-center justify-center text-xs transition" title="Quay lại Trang bìa giới thiệu">✦</button>
+  </div>
+
+  <!-- =========================================================
+       4. FLOATING LANDMARK CARD (MARBLE & GOLD EDITORIAL)
+       ========================================================= -->
+  <div id="floating-card" class="scene-hud fixed bottom-24 left-1/2 -translate-x-1/2 z-20 w-[92vw] max-w-lg marble-card rounded-2xl p-4 sm:p-5 transition-all duration-300">
+    <button onclick="hideFloatingCard()" class="absolute top-3 right-3 w-7 h-7 rounded-full bg-marble-200 hover:bg-walnut-800 text-walnut-800 hover:text-marble-50 flex items-center justify-center text-xs font-bold transition" title="Ẩn thẻ để ngắm phòng xử án 3D">✕</button>
+    <div class="flex items-start gap-3.5 pr-6">
+      <div id="fc-icon" class="w-11 h-11 rounded-xl bg-walnut-800 border border-gilded-400 text-gilded-300 flex items-center justify-center text-xl shrink-0 shadow">⚖️</div>
+      <div class="min-w-0">
+        <div id="fc-badge" class="text-[10px] font-bold uppercase tracking-widest text-gilded-600 mb-0.5">Trạm 1 / 5 • Chủ Tọa Đường</div>
+        <h2 id="fc-title" class="font-serif font-bold text-walnut-900 text-xl leading-tight">Bục Chủ Tọa &amp; Vòm Gỗ Óc Chó</h2>
+        <p id="fc-desc" class="text-xs text-walnut-700 mt-1 leading-relaxed">Trung tâm phòng xử án tân cổ điển. Khám phá hồ sơ cá nhân Nguyễn Mai Uyển Nhi (MSSV: 25063269), sở thích đọc sách, chơi nhạc cụ, cờ vua, du lịch và lộ trình 4 chặng tương lai.</p>
+      </div>
+    </div>
+    <div class="mt-3.5 flex flex-wrap items-center gap-2">
+      <button onclick="openCurrentBuildingContent()" class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-walnut-800 hover:bg-walnut-900 text-marble-50 border border-gilded-400/50 text-xs font-semibold shadow-sm transition flex items-center justify-center gap-1.5">
+        <span>Đọc hồ sơ chi tiết</span>
+        <span class="text-gilded-300">→</span>
+      </button>
+      <button onclick="nextBuilding()" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-marble-200 hover:bg-marble-300 text-walnut-900 border border-gilded-400/45 text-xs font-semibold transition">
+        Khu vực tiếp theo ↻
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       5. BOTTOM COURTROOM MAP BAR (5 ARCHITECTURAL STATIONS)
+       ========================================================= -->
+  <div id="bottom-dock" class="scene-hud fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] overflow-x-auto custom-scroll">
+    <div class="hud-panel rounded-2xl p-1.5 flex items-center gap-1 w-max">
+      <button onclick="focusBuilding(0, false)" id="dock-0" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition bg-walnut-700 text-gilded-200 border border-gilded-400/55">
+        <span>⚖️</span><span>Chủ Tọa Đường</span>
+      </button>
+      <button onclick="focusBuilding(1, false)" id="dock-1" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition text-marble-200 hover:bg-white/10 hover:text-gilded-300">
+        <span>🏛️</span><span>Bục Tranh Tụng</span>
+      </button>
+      <button onclick="focusBuilding(2, false)" id="dock-2" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition text-marble-200 hover:bg-white/10 hover:text-gilded-300">
+        <span>🕯️</span><span>Đài Nến Cánh Tả</span>
+      </button>
+      <button onclick="focusBuilding(3, false)" id="dock-3" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition text-marble-200 hover:bg-white/10 hover:text-gilded-300">
+        <span>🕯️</span><span>Đài Nến Cánh Hữu</span>
+      </button>
+      <button onclick="focusBuilding(4, false)" id="dock-4" class="dock-btn px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition text-marble-200 hover:bg-white/10 hover:text-gilded-300">
+        <span>👑</span><span>Hàng Cột Corinthian</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       6. ACADEMIC EDITORIAL MODAL / DRAWER (MARBLE #F7F2EA)
+       ========================================================= -->
+  <div id="content-modal" onclick="if(event.target === this) closeModal()" class="fixed inset-0 z-40 hidden items-center justify-center p-2 sm:p-5 bg-walnut-950/65 backdrop-blur-sm">
+    <div class="bg-marble-100 w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl border border-gilded-400/65 flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-gradient-to-r from-walnut-950 via-walnut-800 to-walnut-950 text-marble-50 px-5 sm:px-7 py-4 border-b border-gilded-400/45 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="modal-icon" class="text-2xl">⚖️</span>
+          <div class="min-w-0">
+            <div id="modal-subtitle" class="text-[10px] uppercase tracking-widest text-gilded-300 font-semibold">VNU-UL Digital Portfolio • Grand Courtroom</div>
+            <h2 id="modal-title" class="font-serif font-bold text-xl sm:text-2xl truncate text-marble-50">Giới thiệu bản thân</h2>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="hidden md:flex items-center gap-1 bg-white/10 p-1 rounded-xl border border-gilded-400/25">
+            <button onclick="openSection('intro')" class="modal-quick-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white/15 transition" data-sec="intro">Giới thiệu</button>
+            <button onclick="openSection('projects', currentProjectTab)" class="modal-quick-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white/15 transition" data-sec="projects">Dự án</button>
+            <button onclick="openSection('reflection')" class="modal-quick-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white/15 transition" data-sec="reflection">Tổng kết &amp; Rubric</button>
+          </div>
+          <button onclick="closeModal()" class="px-3 py-1.5 rounded-xl bg-gilded-500/20 hover:bg-gilded-500/35 text-gilded-300 border border-gilded-400/45 text-xs font-semibold flex items-center gap-1 transition">
+            <span>✕</span><span class="hidden sm:inline">Thu gọn về 3D</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Quick Tabs -->
+      <div class="flex md:hidden items-center gap-1.5 px-4 py-2 bg-marble-200 border-b border-marble-300 overflow-x-auto shrink-0">
+        <button onclick="openSection('intro')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-marble-50 text-walnut-900 border border-gilded-400/45 shrink-0">Giới thiệu</button>
+        <button onclick="openSection('projects', currentProjectTab)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-marble-50 text-walnut-900 border border-gilded-400/45 shrink-0">Dự án (6 Bài + Zapier)</button>
+        <button onclick="openSection('reflection')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-marble-50 text-walnut-900 border border-gilded-400/45 shrink-0">Tổng kết &amp; Rubric</button>
+      </div>
+
+      <!-- Modal Scrollable Body -->
+      <div id="modal-body" class="p-5 sm:p-7 overflow-y-auto custom-scroll flex-1 bg-marble-100 text-walnut-800">
+        <!-- Rendered Dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       6B. FULLSCREEN PDF EVIDENCE LIGHTBOX
+       ========================================================= -->
+  <div id="pdf-lightbox" onclick="if(event.target === this) closePdfLightbox()" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4 bg-walnut-950/85 backdrop-blur-md">
+    <div class="bg-marble-100 w-full max-w-6xl h-[94vh] rounded-2xl shadow-2xl border border-gilded-400/65 flex flex-col overflow-hidden">
+      <div class="bg-gradient-to-r from-walnut-950 via-walnut-800 to-walnut-950 text-marble-50 px-4 sm:px-6 py-3.5 border-b border-gilded-400/45 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-xl shrink-0">📕</span>
+          <div class="min-w-0">
+            <div id="pdf-lightbox-meta" class="text-[10px] font-mono uppercase tracking-widest text-gilded-300 truncate">Hồ sơ Minh chứng PDF</div>
+            <h3 id="pdf-lightbox-title" class="font-serif font-bold text-lg sm:text-xl text-marble-50 truncate">Minh chứng bài tập</h3>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="pdf-lightbox-open" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-marble-100 border border-white/15 text-xs font-medium transition">↗ Mở tab mới</a>
+          <a id="pdf-lightbox-download" href="#" download class="px-3 py-1.5 rounded-xl bg-gilded-500 hover:bg-gilded-400 text-walnut-950 border border-gilded-300/60 text-xs font-semibold transition">⬇ Tải PDF</a>
+          <button onclick="closePdfLightbox()" class="px-3 py-1.5 rounded-xl bg-walnut-700 hover:bg-walnut-600 text-gilded-200 border border-gilded-400/45 text-xs font-semibold transition">✕ Đóng</button>
+        </div>
+      </div>
+      <div class="flex-1 bg-walnut-900/10 relative">
+        <iframe id="pdf-lightbox-frame" src="" title="Trình xem PDF Minh chứng" class="w-full h-full border-0 bg-white"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       7. ACADEMIC PRINT / PDF DOSSIER MODE
+       ========================================================= -->
+  <div id="print-dossier">
+    <div id="print-toolbar" class="sticky top-0 z-50 bg-walnut-950 text-marble-50 px-4 sm:px-8 py-3 border-b border-gilded-400/45 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-3">
+        <span class="text-xl">📜</span>
+        <div>
+          <div class="font-serif font-bold text-base tracking-wide text-gilded-300">Chế độ Hồ sơ Học thuật Toàn văn (Academic Print Dossier)</div>
+          <div class="text-[11px] text-marble-300">Sẵn sàng xuất PDF lưu trữ: Trang bìa, Giới thiệu, 6 Bài tập + Minh chứng, Zapier, 2 Infographic &amp; Rubric</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-gilded-500 hover:bg-gilded-400 text-walnut-950 border border-gilded-300/60 text-xs font-semibold shadow transition flex items-center gap-1.5">
+          <span>🖨️</span><span>In / Lưu thành file PDF</span>
+        </button>
+        <button onclick="closePrintMode()" class="px-3.5 py-2 rounded-xl bg-walnut-800 hover:bg-walnut-700 text-marble-200 text-xs font-medium border border-gilded-400/35 transition">
+          ← Quay lại Phòng Xử Án 3D
+        </button>
+      </div>
+    </div>
+
+    <div id="print-content" class="max-w-4xl mx-auto px-6 py-8 bg-white text-walnut-900">
+      <!-- Populated Dynamically -->
+    </div>
+  </div>
+
+  <!-- =========================================================
+       JAVASCRIPT: INTRO ENGINE + CONTENT ENGINE + 3D COURTROOM ENGINE
+       ========================================================= -->
+  <script>
+    // =========================================================
+    // A. APPLICATION STATE & 5 COURTROOM STATIONS CONFIG
+    // =========================================================
+    let introVisible = true;
+    let currentBuildingIdx = 0;
+    let currentProjectTab = 'bai1';
+    let currentBai2Filter = 'all';
+    let currentBai3Task = 0;
+    let finderFolder = 'root'; // 'root' | 'thuchanh' | 'tailieu'
+    let lightingMode = 0; // 0: Bright Marble Gallery, 1: Golden Hour Courtroom, 2: Candlelit Night
+    let autoRotate = true;
+
+    const BUILDINGS = [
+      {
+        id: 'judge-bench',
+        icon: '⚖️',
+        badge: 'Trạm 1 / 5 • Chủ Tọa Đường',
+        title: 'Bục Chủ Tọa & Vòm Gỗ Óc Chó',
+        shortName: 'Chủ Tọa Đường',
+        roleTag: 'Giới thiệu',
+        desc: 'Trung tâm phòng xử án tân cổ điển với Thẩm phán chủ tọa gõ búa xét xử dưới vòm gỗ óc chó và Cảnh sát tư pháp giữ trật tự hai bên. Khám phá hồ sơ cá nhân Nguyễn Mai Uyển Nhi (MSSV: 25063269), sở thích & lộ trình 4 chặng.',
+        section: 'intro',
+        subTab: null,
+        pos: { x: 0, y: 7.4, z: -4.2 },
+        camPos: { x: 0, y: 10.5, z: 16.5 },
+        lookAt: { x: 0, y: 4.2, z: -4.2 }
+      },
+      {
+        id: 'advocates-bar',
+        icon: '🏛️',
+        badge: 'Trạm 2 / 5 • Bục Tranh Tụng Trung Tâm',
+        title: 'Vành Móng Ngựa & Quốc Huy Vàng Đồng',
+        shortName: 'Bục Tranh Tụng',
+        roleTag: 'Bài 1 & Bài 2',
+        desc: 'Bục gỗ óc chó uốn cong đính quốc huy vàng đồng cùng hai Luật sư tranh tụng tại bục phát biểu và đội Chấp hành viên giữ trật tự phiên tòa. Trưng bày Bài 1 & Bài 2 kèm minh chứng PDF gốc.',
+        section: 'projects',
+        subTab: 'bai1',
+        pos: { x: 0, y: 3.4, z: 3.5 },
+        camPos: { x: 0, y: 8.5, z: 19.5 },
+        lookAt: { x: 0, y: 2.2, z: 2.5 }
+      },
+      {
+        id: 'left-candelabra',
+        icon: '🕯️',
+        badge: 'Trạm 3 / 5 • Cánh Tả Phòng Xử Án',
+        title: 'Đài Nến Đồng Vàng Cánh Tả',
+        shortName: 'Đài Nến Cánh Tả',
+        roleTag: 'Bài 3 & Bài 4',
+        desc: 'Đài nến năm nhánh chạm khắc vàng đồng đặt trên bệ gỗ óc chó bên lan can uốn lượn. Trưng bày Bài 3 (Kỹ thuật Prompt Engineering trên GPT-4o) & Bài 4 (Hợp tác trực tuyến dự án nhóm) kèm minh chứng PDF.',
+        section: 'projects',
+        subTab: 'bai3',
+        pos: { x: -14.8, y: 8.4, z: 1.8 },
+        camPos: { x: -19, y: 11.5, z: 17.5 },
+        lookAt: { x: -10, y: 4.2, z: -1 }
+      },
+      {
+        id: 'right-candelabra',
+        icon: '🕯️',
+        badge: 'Trạm 4 / 5 • Cánh Hữu Phòng Xử Án',
+        title: 'Đài Nến Đồng Vàng Cánh Hữu',
+        shortName: 'Đài Nến Cánh Hữu',
+        roleTag: 'Bài 5 & Bài 6',
+        desc: 'Cánh hữu đối xứng với đèn chùm đứng ánh vàng ấm áp. Trưng bày Bài 5 (Sáng tạo Infographic AI tạo sinh) & Bài 6 (Sử dụng AI có trách nhiệm & Bộ 06 Nguyên tắc đạo đức) kèm minh chứng PDF trực tiếp.',
+        section: 'projects',
+        subTab: 'bai5',
+        pos: { x: 14.8, y: 8.4, z: 1.8 },
+        camPos: { x: 19, y: 11.5, z: 17.5 },
+        lookAt: { x: 10, y: 4.2, z: -1 }
+      },
+      {
+        id: 'corinthian-arc',
+        icon: '👑',
+        badge: 'Trạm 5 / 5 • Vòm Cột Tân Cổ Điển',
+        title: 'Hàng Cột Corinthian & Phù Điêu Vàng',
+        shortName: 'Hàng Cột Corinthian',
+        roleTag: 'Zapier & Rubric',
+        desc: '8 trụ cột đá cẩm thạch soi rãnh cùng đầu cột Corinthian mạ vàng và vòm trán tường uốn cong biểu trưng cho tính chuẩn mực pháp lý. Mở Trang Tổng kết, Dự án Zapier & Bảng đối chiếu Rubric Mức 4.',
+        section: 'reflection',
+        subTab: null,
+        pos: { x: 0, y: 13.2, z: -12.4 },
+        camPos: { x: 0, y: 15, z: 24 },
+        lookAt: { x: 0, y: 8.2, z: -10 }
+      }
+    ];
+
+    // =========================================================
+    // A2. INTRO LANDING TRANSITION
+    // =========================================================
+    function enter3DScene(openSectionAfter = null) {
+      if (!introVisible) return;
+      introVisible = false;
+
+      const overlay = document.getElementById('intro-overlay');
+      overlay.classList.add('intro-hidden');
+      document.body.classList.remove('intro-active');
+
+      if (camera) {
+        camTargetPos.set(0, 12.5, 31);
+        camLookAtTarget.set(0, 5.2, -2.5);
+        isLerpingCamera = true;
+        autoRotate = true;
+      }
+
+      if (openSectionAfter) {
+        setTimeout(() => openSection(openSectionAfter), 480);
+      }
+    }
+
+    function showIntroOverlay() {
+      closeModal();
+      introVisible = true;
+      const overlay = document.getElementById('intro-overlay');
+      overlay.classList.remove('intro-hidden');
+      document.body.classList.add('intro-active');
+    }
+
+    function isIntroAtBottom() {
+      const sc = document.getElementById('intro-scroll-container');
+      if (!sc) return true;
+      return sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 8;
+    }
+
+    window.addEventListener('wheel', (e) => {
+      if (!introVisible) return;
+      if (e.deltaY > 8 && isIntroAtBottom()) enter3DScene();
+    }, { passive: true });
+
+    let introTouchStartY = null;
+    window.addEventListener('touchstart', (e) => {
+      if (introVisible && e.touches.length === 1) introTouchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    window.addEventListener('touchend', (e) => {
+      if (introVisible && introTouchStartY !== null && e.changedTouches.length === 1) {
+        if (introTouchStartY - e.changedTouches[0].clientY > 36 && isIntroAtBottom()) enter3DScene();
+        introTouchStartY = null;
+      }
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      if (introVisible && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        enter3DScene();
+      } else if (!introVisible && e.key === 'Escape') {
+        const pdfLb = document.getElementById('pdf-lightbox');
+        if (pdfLb && !pdfLb.classList.contains('hidden')) {
+          closePdfLightbox();
+        } else {
+          closeModal();
+        }
+      }
+    });
+
+    // =========================================================
+    // B. STRUCTURED ACADEMIC DATA & UYEN NHI PDF EVIDENCE
+    // =========================================================
+    const PDF_EVIDENCE = {
+      bai1: {
+        file: 'assets/pdfs/bai-1.pdf',
+        title: 'Hồ sơ Minh chứng Bài 1 – Thao tác Tệp tin & Thư mục (Nguyễn Mai Uyển Nhi)',
+        meta: '13 trang • 26 ảnh chụp thao tác thực tế ThucHanh_NguyenMaiUyenNhi • 584 KB'
+      },
+      bai2: {
+        file: 'assets/pdfs/bai-2.pdf',
+        title: 'Báo cáo Minh chứng Bài 2 – Tìm kiếm & Đánh giá Nguồn Thông tin Học thuật',
+        meta: '7 trang • Báo cáo tìm kiếm & thẩm định nguồn Luật Kinh doanh • 311 KB'
+      },
+      bai3: {
+        file: 'assets/pdfs/bai-3.pdf',
+        title: 'Báo cáo Minh chứng Bài 3 – Kỹ thuật Viết Prompt Hiệu quả (GPT-4o)',
+        meta: '6 trang • 3 tác vụ học tập × 3 cấp độ Prompt & Khung C.A.R.E • 409 KB'
+      },
+      bai4: {
+        file: 'assets/pdfs/bai-4.pdf',
+        title: 'Báo cáo Minh chứng Bài 4 – Công cụ Hợp tác Trực tuyến cho Dự án Nhóm',
+        meta: '6 trang • 6 ảnh minh chứng Trello, Google Docs & Drive thực tế • 490 KB'
+      },
+      bai5: {
+        file: 'assets/pdfs/bai-5.pdf',
+        title: 'Báo cáo Minh chứng Bài 5 – Sáng tạo Nội dung Số với AI Tạo sinh',
+        meta: '11 trang • 9 ảnh minh chứng ChatGPT, DALL-E & Canva AI • 537 KB'
+      },
+      bai6: {
+        file: 'assets/pdfs/bai-6.pdf',
+        title: 'Báo cáo Minh chứng Bài 6 – Sử dụng AI Có trách nhiệm & Liêm chính Học thuật',
+        meta: '5 trang • Quy chế VNU-UL, thực nghiệm kiểm chứng & trích dẫn minh bạch • 223 KB'
+      }
+    };
+
+    function renderEvidenceCard(key, isPrint = false) {
+      const ev = PDF_EVIDENCE[key];
+      if (!ev) return '';
+      if (isPrint) {
+        return `
+          <div class="bg-marble-50 rounded-xl p-4 border border-gilded-400/55 text-xs flex items-center justify-between gap-3">
+            <div>
+              <div class="font-mono text-[10px] font-bold uppercase text-gilded-600">Hồ sơ Minh chứng Đính kèm (PDF)</div>
+              <div class="font-bold text-walnut-900 mt-0.5">${ev.title}</div>
+              <div class="text-walnut-700 mt-0.5">${ev.meta}</div>
+            </div>
+            <div class="font-mono text-[10px] text-walnut-800 text-right shrink-0">${ev.file}</div>
+          </div>
+        `;
+      }
+      return `
+        <div class="bg-marble-50 rounded-2xl border border-gilded-400/60 shadow-sm overflow-hidden">
+          <div class="bg-gradient-to-r from-walnut-950 via-walnut-800 to-walnut-950 text-marble-50 px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-gilded-400/45">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-gilded-500/20 border border-gilded-400/55 flex items-center justify-center text-xl shrink-0">📕</div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-full bg-gilded-500/25 border border-gilded-400/55 text-gilded-200 font-mono text-[10px] font-bold uppercase">Minh chứng PDF gốc</span>
+                  <span class="text-[11px] text-marble-300 truncate">${ev.meta}</span>
+                </div>
+                <h4 class="font-serif font-bold text-base sm:text-lg text-marble-50 mt-0.5 truncate">${ev.title}</h4>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button onclick="toggleInlinePdf('${key}')" id="pdf-toggle-${key}" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-marble-100 border border-white/15 text-xs font-medium transition">
+                ▲ Thu gọn khung xem
+              </button>
+              <button onclick="openPdfLightbox('${key}')" class="px-3 py-1.5 rounded-xl bg-gilded-500/25 hover:bg-gilded-500/40 text-gilded-200 border border-gilded-400/55 text-xs font-semibold transition">
+                ⛶ Xem toàn màn hình
+              </button>
+              <a href="${ev.file}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-marble-100 border border-white/15 text-xs font-medium transition">
+                ↗ Tab mới
+              </a>
+              <a href="${ev.file}" download class="px-3 py-1.5 rounded-xl bg-gilded-500 hover:bg-gilded-400 text-walnut-950 border border-gilded-300/60 text-xs font-semibold transition">
+                ⬇ Tải PDF
+              </a>
+            </div>
+          </div>
+          <div id="pdf-inline-wrap-${key}" class="bg-walnut-900/5">
+            <iframe src="${ev.file}#view=FitH" title="${ev.title}" loading="lazy" class="w-full h-[500px] sm:h-[620px] border-0 bg-white block"></iframe>
+            <div class="px-4 py-2 bg-marble-200/80 border-t border-marble-300 text-[11px] text-walnut-700 flex flex-wrap items-center justify-between gap-2">
+              <span>💡 Mẹo cho Giảng viên: Bấm <strong>⛶ Xem toàn màn hình</strong> để đọc bản lớn rõ nét hơn.</span>
+              <a href="${ev.file}" target="_blank" rel="noopener" class="text-walnut-900 font-semibold hover:underline">Nếu dùng điện thoại/iPad, bấm mở trực tiếp tệp PDF tại đây →</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleInlinePdf(key) {
+      const wrap = document.getElementById('pdf-inline-wrap-' + key);
+      const btn = document.getElementById('pdf-toggle-' + key);
+      if (!wrap || !btn) return;
+      const isHidden = wrap.classList.toggle('hidden');
+      btn.textContent = isHidden ? '▼ Mở khung xem trực tiếp' : '▲ Thu gọn khung xem';
+    }
+
+    function openPdfLightbox(key) {
+      const ev = PDF_EVIDENCE[key];
+      if (!ev) return;
+      document.getElementById('pdf-lightbox-title').textContent = ev.title;
+      document.getElementById('pdf-lightbox-meta').textContent = ev.meta;
+      document.getElementById('pdf-lightbox-open').href = ev.file;
+      document.getElementById('pdf-lightbox-download').href = ev.file;
+      document.getElementById('pdf-lightbox-frame').src = ev.file + '#view=FitH';
+      const lb = document.getElementById('pdf-lightbox');
+      lb.classList.remove('hidden');
+      lb.classList.add('flex');
+    }
+
+    function closePdfLightbox() {
+      const lb = document.getElementById('pdf-lightbox');
+      if (!lb) return;
+      lb.classList.add('hidden');
+      lb.classList.remove('flex');
+      document.getElementById('pdf-lightbox-frame').src = '';
+    }
+
+    const BAI2_SOURCES = [
+      { stt: 1, title: "Nguyễn, V. A. (2022). 'Bàn về chế tài phạt vi phạm hợp đồng theo Luật Thương mại 2005 – Bất cập và kiến nghị hoàn thiện'. Tạp chí Luật học, số 4(263), tr. 15–28.", type: "Bài báo khoa học", cat: "journal", criteria: "Tác giả uy tín, tạp chí chuyên ngành có phản biện kín.", rank: "Rất cao (Mức 4)" },
+      { stt: 2, title: "Trần, H. B. (2023). 'Thực tiễn giải quyết tranh chấp hợp đồng thương mại và bài học cho doanh nghiệp Việt Nam'. Tạp chí Nghiên cứu Lập pháp, số 12(484), tr. 45–56.", type: "Bài báo khoa học", cat: "journal", criteria: "Phân tích thực tiễn lập pháp sâu sắc, trích dẫn chuẩn.", rank: "Rất cao (Mức 4)" },
+      { stt: 3, title: "Lê, M. C. (2021). 'Xác định mức bồi thường thiệt hại trong vi phạm hợp đồng thương mại: Góc nhìn từ án lệ'. Tạp chí Tòa án nhân dân, số 8, tr. 22–30.", type: "Bài báo khoa học", cat: "journal", criteria: "Dựa trên án lệ thực tế từ Tòa án nhân dân.", rank: "Rất cao (Mức 4)" },
+      { stt: 4, title: "Phạm, D. D. (2024). 'Hoàn thiện quy định pháp luật về trách nhiệm dân sự do vi phạm hợp đồng trong bối cảnh hội nhập'. Tạp chí Khoa học pháp lý Việt Nam, số 3(142), tr. 12–24.", type: "Bài báo khoa học", cat: "journal", criteria: "Cập nhật các vấn đề hội nhập quốc tế mới nhất.", rank: "Rất cao (Mức 4)" },
+      { stt: 5, title: "Hoàng, E. E. (2023). 'Ảnh hưởng của sự kiện bất khả kháng đối với trách nhiệm thực hiện hợp đồng thương mại'. Tạp chí Luật gia, số 9, tr. 34–42.", type: "Bài báo khoa học", cat: "journal", criteria: "Phân tích chuyên sâu về sự kiện bất khả kháng.", rank: "Cao (Mức 3)" },
+      { stt: 6, title: "Trường Đại học Luật Hà Nội (2022). Giáo trình Luật Thương mại Việt Nam (Tập 2). Nxb. Tư pháp, Hà Nội.", type: "Sách chuyên khảo", cat: "book", criteria: "Giáo trình chính thống của cơ sở đào tạo luật trọng điểm.", rank: "Rất cao (Mức 4)" },
+      { stt: 7, title: "Bộ Tư pháp (2021). Bình luận khoa học Bộ luật Dân sự năm 2015 và Luật Thương mại năm 2005. Nxb. Chính trị Quốc gia Sự thật.", type: "Sách chuyên khảo", cat: "book", criteria: "Bình luận khoa học chuẩn mực từ cơ quan quản lý nhà nước.", rank: "Rất cao (Mức 4)" },
+      { stt: 8, title: "Quốc hội nước CHXHCN Việt Nam (2005). Luật Thương mại số 36/2005/QH11.", type: "CSDL Học thuật", cat: "open", criteria: "Văn bản quy phạm pháp luật gốc có hiệu lực pháp lý.", rank: "Tuyệt đối (Mức 4)" },
+      { stt: 9, title: "Công ty Luật Baker & McKenzie (2023). Báo cáo tổng quan về tranh chấp hợp đồng thương mại tại Việt Nam 2022–2023 (bakermckenzie.com).", type: "Nguồn mở", cat: "open", criteria: "Báo cáo thị trường chuyên nghiệp từ hãng luật quốc tế.", rank: "Cao (Mức 3)" },
+      { stt: 10, title: "Trung tâm Trọng tài Quốc tế Việt Nam – VIAC (2024). Bản án và Phán quyết trọng tài tiêu biểu về tranh chấp hợp đồng (viac.vn).", type: "Nguồn mở", cat: "open", criteria: "Phán quyết trọng tài thực tế từ trung tâm trọng tài lớn.", rank: "Rất cao (Mức 4)" }
+    ];
+
+    const BAI3_TASKS = [
+      {
+        name: "Tác vụ 1: Tóm tắt bài đọc học thuật (AI trong Giáo dục)",
+        goal: "Nén thông tin khoa học có hệ thống (lossless compression), giữ trọn mục tiêu, phương pháp, số liệu định lượng và đánh giá hạn chế.",
+        basicPrompt: '"Hãy tóm tắt bài nghiên cứu sau đây về Trí tuệ nhân tạo trong Giáo dục: [Dán đoạn văn bản bài đọc]"',
+        basicOut: "Đoạn văn ngắn ~100 từ, trôi chảy nhưng chung chung, bỏ sót phương pháp nghiên cứu và số liệu thực nghiệm.",
+        structPrompt: '"Tóm tắt bài nghiên cứu về AI trong Giáo dục: Độ dài 300–400 từ; Cấu trúc 4 phần (1. Mục tiêu; 2. Phương pháp; 3. Kết quả chính; 4. Hạn chế & Hướng phát triển); trình bày danh sách gạch đầu dòng."',
+        structOut: "Chia rõ 4 phần, dung lượng 320 từ, sạch sẽ và dễ đọc nhưng thiếu chiều sâu phản biện học thuật.",
+        advPrompt: '[ROLE] Chuyên gia Phân tích Tài liệu Học thuật.\n[TASK] Tóm tắt phục vụ báo cáo chuyên đề cao học.\n[CHAIN-OF-THOUGHT] Bước 1: Câu hỏi & giả thuyết → Bước 2: 3–5 kết quả định lượng/định tính → Bước 3: Giá trị thực tiễn & hạn chế.\n[FEW-SHOT] Xuất bảng 3 cột: Hạng mục | Nội dung | Đánh giá.',
+        advOut: "Xuất Bảng tổng hợp chuyên nghiệp (Hạng mục | Nội dung | Đánh giá), chỉ rõ 4 số liệu thực nghiệm trọng tâm và đánh giá phản biện sắc sảo."
+      },
+      {
+        name: "Tác vụ 2: Giải thích khái niệm phức tạp (Thuật toán Di truyền)",
+        goal: "Chuyển hóa lý thuyết trừu tượng sang ngôn ngữ trực quan qua phép ẩn dụ sinh học mà không làm sai lệch bản chất khoa học.",
+        basicPrompt: '"Giải thích khái niệm Thuật toán Di truyền (Genetic Algorithm) là gì?"',
+        basicOut: "Định nghĩa giáo khoa khô khan, lặp lại nhiều thuật ngữ khó (nhiễm sắc thể số, hàm mục tiêu).",
+        structPrompt: '"Giải thích Thuật toán Di truyền cho học sinh THPT theo 3 phần: 1. Định nghĩa đơn giản; 2. Ví dụ thực tế; 3. Các bước hoạt động chính."',
+        structOut: "Bố cục 3 phần dễ hiểu hơn, có ví dụ bài toán người du lịch chọn đường đi phù hợp học sinh THPT.",
+        advPrompt: '[ROLE] Giáo sư Khoa học Máy tính có tài diễn đạt sinh động.\n[ANALOGY & COT] Ẩn dụ "Chọn lọc tự nhiên & Tiến hóa": B1 Khởi tạo quần thể (Population) → B2 Hàm thích nghi (Fitness) → B3 Lai ghép (Crossover) & Đột biến (Mutation) → B4 Lặp thế hệ.\n[FORMAT] Kèm sơ đồ ký tự ASCII Crossover & Bảng đối chiếu Sinh học vs Tin học.',
+        advOut: "Bài giảng sinh động dùng ẩn dụ 'Trò chơi chọn lọc tự nhiên', kèm sơ đồ ASCII mô tả quá trình lai ghép và Bảng đối chiếu thuật ngữ Sinh – Tin cực kỳ trực quan."
+      },
+      {
+        name: "Tác vụ 3: Tạo bộ câu hỏi ôn tập (Mô hình OSI & TCP/IP)",
+        goal: "Xây dựng công cụ Active Recall đa tầng nhận thức theo thang Bloom (Hiểu → Ứng dụng → Phân tích sự cố mạng).",
+        basicPrompt: '"Tạo cho tôi 5 câu hỏi ôn tập trắc nghiệm về chủ đề Mô hình OSI trong mạng máy tính."',
+        basicOut: "5 câu hỏi nhận biết bề nổi ('Tầng 3 là tầng gì?'), đáp án nhiễu quá dễ loại trừ, không có giải thích.",
+        structPrompt: '"Tạo 5 câu trắc nghiệm Mô hình OSI 7 tầng, 4 lựa chọn A–D, phân bổ từ Nhận biết đến Phân tích, kèm đáp án đúng và giải thích ngắn cuối bài."',
+        structOut: "Có 5 câu phân cấp độ khó, cuối bài có đáp án kèm 1–2 câu giải thích ngắn lý do chọn đáp án đúng.",
+        advPrompt: '[ROLE] Chuyên gia Kỹ thuật Mạng (CCNP/CCIE) & Giảng viên ra đề đại học.\n[BLOOM TAXONOMY] Câu 1: Hiểu (Tầng 2 vs 3); Câu 2–3: Ứng dụng (Encapsulation); Câu 4–5: Phân tích sự cố (Troubleshooting mất kết nối).\n[FEW-SHOT] Kịch bản thực tế + giải thích tại sao đáp án đúng VÀ tại sao 3 đáp án nhiễu sai.',
+        advOut: "Bộ câu hỏi tình huống xử lý sự cố mạng thực tế (Troubleshooting) kèm phân tích sâu bản chất đúng và lỗi sai của từng phương án nhiễu."
+      }
+    ];
+
+    // =========================================================
+    // C. EDITORIAL HTML TEMPLATES (NEOCLASSICAL MARBLE & WALNUT)
+    // =========================================================
+    function getIntroHTML() {
+      return `
+        <div class="space-y-6">
+          <!-- Profile Header -->
+          <div class="bg-marble-50 rounded-2xl p-6 border border-gilded-400/55 shadow-sm flex flex-col md:flex-row gap-6 items-center md:items-start">
+            <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-gilded-400 shadow-lg shrink-0 bg-walnut-900">
+              <img src="assets/portrait.jpg" alt="Nguyễn Mai Uyển Nhi" class="w-full h-full object-cover object-top" />
+            </div>
+            <div class="flex-1 text-center md:text-left">
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-marble-200 text-walnut-800 text-[11px] font-semibold border border-gilded-400/45 mb-2">
+                <span>⚖️</span><span>Trường Đại học Luật – Đại học Quốc gia Hà Nội (VNU-UL)</span>
+              </div>
+              <h3 class="font-serif text-3xl sm:text-4xl font-bold text-walnut-900 leading-none">Nguyễn Mai Uyển Nhi</h3>
+              <p class="text-sm text-walnut-700 mt-2">Sinh viên ngành <strong class="text-walnut-900">Luật Kinh doanh</strong> • MSSV: <span class="font-mono font-semibold text-gilded-600">25063269</span></p>
+              <div class="mt-3 flex flex-wrap justify-center md:justify-start gap-2 text-xs">
+                <span class="px-3 py-1.5 rounded-xl bg-marble-200 text-walnut-900 border border-marble-300 font-medium">📧 uyennhi5507@gmail.com</span>
+                <span class="px-3 py-1.5 rounded-xl bg-marble-200 text-walnut-900 border border-marble-300 font-medium">📚 Đọc sách • 🎵 Nhạc cụ • ♟️ Cờ vua</span>
+                <span class="px-3 py-1.5 rounded-xl bg-marble-200 text-walnut-900 border border-marble-300 font-medium">✈️ Du lịch &amp; Trải nghiệm</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hobbies & Personal Lifestyle Gallery -->
+          <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300 shadow-sm space-y-4">
+            <h4 class="font-serif font-bold text-walnut-900 text-xl flex items-center gap-2"><span>✨</span><span>Sở thích &amp; Dấu ấn Cá nhân</span></h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-gilded-400/40">
+                <div class="text-xl mb-1">📚</div>
+                <div class="font-bold text-walnut-900">Đọc sách</div>
+                <p class="text-walnut-700 mt-1 leading-relaxed">Bồi đắp chiều sâu tri thức pháp lý, kinh tế, văn học và khả năng lập luận chặt chẽ.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-gilded-400/40">
+                <div class="text-xl mb-1">🎵</div>
+                <div class="font-bold text-walnut-900">Chơi nhạc cụ</div>
+                <p class="text-walnut-700 mt-1 leading-relaxed">Rèn luyện sự tinh tế, cảm xúc cân bằng và khả năng tập trung bền bỉ qua từng giai điệu.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-gilded-400/40">
+                <div class="text-xl mb-1">♟️</div>
+                <div class="font-bold text-walnut-900">Chơi cờ vua</div>
+                <p class="text-walnut-700 mt-1 leading-relaxed">Phát triển tư duy chiến lược, dự đoán đa kịch bản và bản lĩnh ra quyết định như trên bàn tranh tụng.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-gilded-400/40">
+                <div class="text-xl mb-1">✈️</div>
+                <div class="font-bold text-walnut-900">Du lịch &amp; Khám phá</div>
+                <p class="text-walnut-700 mt-1 leading-relaxed">Chinh phục những cung đường mới, trekking thiên nhiên để mở rộng góc nhìn và năng lượng sống.</p>
+              </div>
+            </div>
+
+            <!-- Real Travel & Adventure Photo Pair -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              <figure class="rounded-xl overflow-hidden border border-gilded-400/45 bg-marble-100 shadow-sm">
+                <div class="aspect-[4/3] overflow-hidden bg-walnut-900">
+                  <img src="assets/travel-trek.jpg" alt="Nguyễn Mai Uyển Nhi trekking chinh phục thiên nhiên" class="w-full h-full object-cover object-center" />
+                </div>
+                <figcaption class="px-3.5 py-2 text-[11px] font-mono text-walnut-800 flex items-center justify-between">
+                  <span class="font-semibold">🏔️ Hành trình Trekking &amp; Chinh phục</span>
+                  <span class="text-gilded-600">Năng lượng trẻ</span>
+                </figcaption>
+              </figure>
+              <figure class="rounded-xl overflow-hidden border border-gilded-400/45 bg-marble-100 shadow-sm">
+                <div class="aspect-[4/3] overflow-hidden bg-walnut-900">
+                  <img src="assets/travel-moto.jpg" alt="Nguyễn Mai Uyển Nhi khám phá cung đường du lịch" class="w-full h-full object-cover object-center" />
+                </div>
+                <figcaption class="px-3.5 py-2 text-[11px] font-mono text-walnut-800 flex items-center justify-between">
+                  <span class="font-semibold">🏍️ Khám phá những cung đường mới</span>
+                  <span class="text-gilded-600">Bản lĩnh tự do</span>
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <!-- Goals & Portfolio Purpose -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300 shadow-sm">
+              <h4 class="font-serif font-bold text-walnut-900 text-xl mb-2 flex items-center gap-2"><span>🎯</span><span>Mục tiêu Học tập &amp; Rèn luyện</span></h4>
+              <p class="text-xs sm:text-sm text-walnut-700 leading-relaxed">
+                Chinh phục <strong>học bổng khuyến khích học tập xuất sắc</strong>, xây dựng nền tảng chuyên sâu về Luật Kinh doanh (Luật Dân sự, Luật Thương mại, giải quyết tranh chấp) kết hợp năng lực công nghệ số &amp; trí tuệ nhân tạo có trách nhiệm. Song hành với học thuật là tinh thần cân bằng qua sách, âm nhạc, cờ vua và những chuyến đi trải nghiệm.
+              </p>
+            </div>
+            <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300 shadow-sm">
+              <h4 class="font-serif font-bold text-walnut-900 text-xl mb-2 flex items-center gap-2"><span>📜</span><span>Mục tiêu xây dựng Portfolio</span></h4>
+              <ul class="text-xs sm:text-sm text-walnut-700 space-y-1.5 list-disc pl-4 leading-relaxed">
+                <li>Hệ thống hóa và trình diễn toàn diện năng lực số từ học phần <em>Nhập môn Công nghệ số &amp; Ứng dụng AI</em>.</li>
+                <li>Lưu trữ khoa học 6 bài tập thành phần + dự án tự động hóa Zapier cùng hồ sơ minh chứng PDF thực tế.</li>
+                <li>Xây dựng hồ sơ năng lực số chuẩn mực phục vụ săn học bổng, NCKH và ứng tuyển vị trí Pháp chế doanh nghiệp.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- 4-Stage Future Timeline -->
+          <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300 shadow-sm">
+            <h4 class="font-serif font-bold text-walnut-900 text-xl mb-4 flex items-center gap-2"><span>🧭</span><span>Lộ trình phát triển tương lai (4 Chặng)</span></h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="p-4 rounded-xl bg-marble-100 border border-gilded-400/45">
+                <div class="font-mono text-[11px] font-bold text-gilded-600 mb-1">CHẶNG 01</div>
+                <div class="font-bold text-walnut-900 text-sm mb-1">Pháp chế Doanh nghiệp</div>
+                <p class="text-xs text-walnut-700 leading-relaxed">Tích lũy kinh nghiệm thực chiến về hợp đồng thương mại, quản trị rủi ro pháp lý và tuân thủ doanh nghiệp.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-walnut-900/5 border border-walnut-700/25">
+                <div class="font-mono text-[11px] font-bold text-walnut-800 mb-1">CHẶNG 02</div>
+                <div class="font-bold text-walnut-900 text-sm mb-1">Học Cao học (Thạc sĩ)</div>
+                <p class="text-xs text-walnut-700 leading-relaxed">Đào sâu nghiên cứu chuyên ngành Luật Kinh tế &amp; Pháp luật công nghệ số ở bậc sau đại học.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-marble-100 border border-gilded-400/45">
+                <div class="font-mono text-[11px] font-bold text-gilded-600 mb-1">CHẶNG 03</div>
+                <div class="font-bold text-walnut-900 text-sm mb-1">Khởi nghiệp &amp; Kinh doanh</div>
+                <p class="text-xs text-walnut-700 leading-relaxed">Khi đã tích lũy đủ nguồn vốn, mạng lưới và nền tảng pháp lý vững chắc, tự vận hành mô hình kinh doanh riêng.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-walnut-900/5 border border-walnut-700/25">
+                <div class="font-mono text-[11px] font-bold text-walnut-800 mb-1">CHẶNG 04</div>
+                <div class="font-bold text-walnut-900 text-sm mb-1">Trải nghiệm &amp; Du lịch</div>
+                <p class="text-xs text-walnut-700 leading-relaxed">Khám phá văn hóa, kiến trúc và mở rộng thế giới quan qua những chuyến du lịch trong và ngoài nước.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getBai1HTML(isPrint = false) {
+      let finderItems = '';
+      let breadcrumb = 'This PC › Tài liệu Học tập';
+      if (isPrint || finderFolder === 'tailieu') {
+        breadcrumb = 'This PC › Tài liệu › ThucHanh_NguyenMaiUyenNhi › TaiLieu';
+        finderItems = `
+          <div class="p-3 rounded-xl bg-walnut-800/85 border border-gilded-400/30 flex items-center gap-3"><span class="text-2xl">📄</span><div><div class="font-mono text-xs text-marble-50 font-semibold">GhiChuQuanTrong.txt</div><div class="text-[10px] text-marble-300">Đổi tên từ GhiChu.txt &amp; sao chép an toàn</div></div></div>
+          <div class="p-3 rounded-xl bg-walnut-800/85 border border-gilded-400/30 flex items-center gap-3"><span class="text-2xl">📄</span><div><div class="font-mono text-xs text-marble-50 font-semibold">DiChuyen.txt</div><div class="text-[10px] text-marble-300">Di chuyển &amp; kiểm thử khôi phục từ Thùng rác</div></div></div>
+        `;
+      } else if (finderFolder === 'thuchanh') {
+        breadcrumb = 'This PC › Tài liệu › ThucHanh_NguyenMaiUyenNhi';
+        finderItems = `
+          <button onclick="setFinderFolder('tailieu')" class="p-3 rounded-xl bg-walnut-800/85 hover:bg-walnut-700 border border-gilded-400/45 flex items-center gap-3 text-left transition"><span class="text-2xl">📁</span><div><div class="font-mono text-xs text-gilded-300 font-semibold">TaiLieu/</div><div class="text-[10px] text-marble-300">Bấm để mở thư mục con (2 tệp)</div></div></button>
+          <div class="p-3 rounded-xl bg-walnut-800/85 border border-white/10 flex items-center gap-3"><span class="text-2xl">📄</span><div><div class="font-mono text-xs text-marble-100">GhiChuQuanTrong.txt</div><div class="text-[10px] text-marble-300">Bản gốc đã đổi tên chuẩn hóa</div></div></div>
+        `;
+      } else {
+        finderItems = `
+          <button onclick="setFinderFolder('thuchanh')" class="p-3 rounded-xl bg-walnut-800/85 hover:bg-walnut-700 border border-gilded-400/45 flex items-center gap-3 text-left transition"><span class="text-2xl">📁</span><div><div class="font-mono text-xs text-gilded-300 font-semibold">ThucHanh_NguyenMaiUyenNhi/</div><div class="text-[10px] text-marble-300">Bấm để mở thư mục thực hành</div></div></button>
+          <div class="p-3 rounded-xl bg-walnut-800/85 border border-white/10 flex items-center gap-3"><span class="text-2xl">📕</span><div><div class="font-mono text-xs text-marble-100">25063269-HoSoNhapHoc.pdf</div><div class="text-[10px] text-marble-300">Hồ sơ học tập VNU-UL</div></div></div>
+          <div class="p-3 rounded-xl bg-walnut-800/85 border border-white/10 flex items-center gap-3"><span class="text-2xl">📁</span><div><div class="font-mono text-xs text-marble-100">01_HocTap_LuatKinhDoanh/</div><div class="text-[10px] text-marble-300">Luật Thương mại • Luật Dân sự • AI</div></div></div>
+          <div class="p-3 rounded-xl bg-walnut-800/85 border border-white/10 flex items-center gap-3"><span class="text-2xl">📁</span><div><div class="font-mono text-xs text-marble-100">02_NCKH_PhapLySo/</div><div class="text-[10px] text-marble-300">01_HanhChinh • 02_TaiLieu • 03_BanThao</div></div></div>
+        `;
+      }
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-marble-50 border-l-4 border-gilded-500 p-4 rounded-r-xl border border-marble-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-gilded-600">Bài 1 • Mục 1.4 – Quản lý tệp tin &amp; Thư mục khoa học</div>
+            <h3 class="font-serif font-bold text-walnut-900 text-2xl mt-0.5">Thiết kế Cấu trúc Thư mục Khoa học &amp; Vòng đời Quản lý Tệp tin</h3>
+            <p class="text-xs sm:text-sm text-walnut-700 mt-1"><strong>Mục tiêu:</strong> Chuẩn hóa không gian lưu trữ học thuật, thực hành đầy đủ thao tác tạo – đổi tên – sao chép – di chuyển – xóa &amp; khôi phục tệp, áp dụng quy tắc đặt tên chuẩn hóa cho toàn bộ học kỳ.</p>
+          </div>
+
+          <!-- Interactive File Explorer Simulation -->
+          <div class="bg-walnut-950 text-marble-100 rounded-2xl overflow-hidden border border-gilded-400/45 shadow-md">
+            <div class="bg-walnut-900 px-4 py-2.5 flex items-center justify-between border-b border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-crimsonseal-700"></span>
+                <span class="w-3 h-3 rounded-full bg-gilded-400"></span>
+                <span class="w-3 h-3 rounded-full bg-gilded-200"></span>
+                <span class="font-mono text-xs text-marble-300 ml-2">${breadcrumb}</span>
+              </div>
+              ${!isPrint ? `
+                <div class="flex gap-1.5 text-[11px]">
+                  <button onclick="setFinderFolder('root')" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 ${finderFolder==='root'?'text-gilded-300 font-bold':''}">Tài liệu</button>
+                  <button onclick="setFinderFolder('thuchanh')" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 ${finderFolder==='thuchanh'?'text-gilded-300 font-bold':''}">ThucHanh</button>
+                  <button onclick="setFinderFolder('tailieu')" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 ${finderFolder==='tailieu'?'text-gilded-300 font-bold':''}">TaiLieu</button>
+                </div>
+              ` : ''}
+            </div>
+            <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">${finderItems}</div>
+          </div>
+
+          <!-- Naming Convention & 6 Steps -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300 space-y-3">
+              <h4 class="font-serif font-bold text-walnut-900 text-lg">🏷️ Quy tắc Đặt tên Tệp Khoa học (Mức 4)</h4>
+              <div class="p-3 rounded-xl bg-marble-200/80 border border-gilded-400/45 font-mono text-xs text-walnut-900 font-semibold break-all">
+                [MaPhan]_[NoiDung]_[TenNguoiPhuTrach]_[YYYYMMDD].[ext]
+              </div>
+              <p class="text-xs text-walnut-700"><strong>Ví dụ thực tế:</strong> <code class="font-mono bg-marble-200 px-1.5 py-0.5 rounded">01_DeCuongChiTiet_UyenNhi_20261110.docx</code></p>
+              <ul class="text-xs text-walnut-700 space-y-1.5 list-disc pl-4">
+                <li><strong>Không dấu, không khoảng trắng:</strong> Tránh lỗi mã hóa ký tự khi đồng bộ đa hệ điều hành (Windows – macOS – Drive).</li>
+                <li><strong>Ngày chuẩn YYYYMMDD:</strong> Tự động sắp xếp theo trình tự thời gian mới nhất.</li>
+                <li><strong>Hiệu quả thực tế:</strong> Giảm thời gian tìm kiếm tài liệu pháp lý xuống <strong>dưới 10 giây</strong>.</li>
+              </ul>
+            </div>
+
+            <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300">
+              <h4 class="font-serif font-bold text-walnut-900 text-lg mb-2.5">⚙️ Quy trình 6 Thao tác Thực hành Đã Kiểm chứng</h4>
+              <ol class="text-xs text-walnut-700 space-y-1.5 list-decimal pl-4 leading-relaxed">
+                <li>Tạo thư mục chuẩn <code>ThucHanh_NguyenMaiUyenNhi</code> trên ổ đĩa dữ liệu.</li>
+                <li>Khởi tạo <code>GhiChu.txt</code> và đổi tên chuẩn hóa thành <code>GhiChuQuanTrong.txt</code>.</li>
+                <li>Tạo thư mục con <code>TaiLieu</code> và sao chép tệp vào bên trong.</li>
+                <li>Khởi tạo <code>DiChuyen.txt</code> và di chuyển trực tiếp vào <code>TaiLieu</code>.</li>
+                <li>Chuyển tệp vào Thùng rác, thực hành xóa vĩnh viễn tệp rác an toàn.</li>
+                <li>Khôi phục tệp quan trọng về đúng thư mục gốc bằng lệnh <em>Restore / Put Back</em>.</li>
+              </ol>
+            </div>
+          </div>
+
+          ${renderEvidenceCard('bai1', isPrint)}
+        </div>
+      `;
+    }
+
+    function getBai2HTML(isPrint = false) {
+      const filtered = isPrint || currentBai2Filter === 'all'
+        ? BAI2_SOURCES
+        : BAI2_SOURCES.filter(s => s.cat === currentBai2Filter);
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-marble-50 border-l-4 border-gilded-500 p-4 rounded-r-xl border border-marble-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-gilded-600">Bài 2 • Mục 2.4 – Tìm kiếm &amp; Đánh giá Thông tin Học thuật</div>
+            <h3 class="font-serif font-bold text-walnut-900 text-2xl mt-0.5">Trách nhiệm pháp lý của doanh nghiệp khi vi phạm hợp đồng thương mại</h3>
+            <p class="text-xs sm:text-sm text-walnut-700 mt-1">Chuyên ngành: <strong>Luật Kinh tế</strong> • Phạm vi thời gian: <strong>2020–2026</strong> • Triển khai đồng bộ trên 4 hệ thống nguồn: Google Scholar/CSDL ĐH Luật, Tạp chí chuyên ngành, Sách chuyên khảo và Nguồn mở uy tín.</p>
+          </div>
+
+          <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300">
+            <h4 class="font-serif font-bold text-walnut-900 text-lg mb-3">🔎 Chiến lược 5 Chuỗi Truy vấn Thực chiến (Kết hợp &gt;4 Toán tử Nâng cao)</h4>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+              <div class="p-3 rounded-xl bg-marble-100 border border-marble-300"><code class="font-mono text-walnut-900 font-semibold">"trách nhiệm pháp lý" AND "hợp đồng thương mại" filetype:pdf 2020..2026</code><p class="text-walnut-700 mt-1">Khớp cụm từ chính xác + lọc định dạng PDF + giới hạn giai đoạn cập nhật.</p></div>
+              <div class="p-3 rounded-xl bg-marble-100 border border-marble-300"><code class="font-mono text-walnut-900 font-semibold">site:hlu.edu.vn OR site:tapchitoaan.vn intitle:"phạt vi phạm"</code><p class="text-walnut-700 mt-1">Giới hạn tên miền học thuật/tòa án + bắt buộc từ khóa nằm ở tiêu đề.</p></div>
+              <div class="p-3 rounded-xl bg-marble-100 border border-marble-300"><code class="font-mono text-walnut-900 font-semibold">site:viac.vn "bồi thường thiệt hại" "Luật Thương mại 2005"</code><p class="text-walnut-700 mt-1">Truy xuất trực tiếp phán quyết trọng tài tiêu biểu từ VIAC.</p></div>
+              <div class="p-3 rounded-xl bg-marble-100 border border-marble-300"><code class="font-mono text-walnut-900 font-semibold">"sự kiện bất khả kháng" AND "hợp đồng" -quảngcáo -dịchvụ</code><p class="text-walnut-700 mt-1">Loại trừ bài viết thương mại bằng toán tử phủ định để giữ nguồn học thuật.</p></div>
+            </div>
+          </div>
+
+          <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h4 class="font-serif font-bold text-walnut-900 text-lg">📚 Bảng Đánh giá Độ tin cậy 10 Tài liệu Tham khảo</h4>
+              ${!isPrint ? `
+                <div class="flex flex-wrap gap-1">
+                  <button onclick="setBai2Filter('all')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${currentBai2Filter==='all'?'bg-walnut-800 text-gilded-200':'bg-marble-200 text-walnut-800'}">Tất cả (10)</button>
+                  <button onclick="setBai2Filter('journal')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${currentBai2Filter==='journal'?'bg-walnut-800 text-gilded-200':'bg-marble-200 text-walnut-800'}">Bài báo KH (5)</button>
+                  <button onclick="setBai2Filter('book')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${currentBai2Filter==='book'?'bg-walnut-800 text-gilded-200':'bg-marble-200 text-walnut-800'}">Sách CK (2)</button>
+                  <button onclick="setBai2Filter('open')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${currentBai2Filter==='open'?'bg-walnut-800 text-gilded-200':'bg-marble-200 text-walnut-800'}">CSDL &amp; Mở (3)</button>
+                </div>
+              ` : ''}
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-walnut-900 text-marble-50">
+                    <th class="py-2.5 px-3 text-center rounded-tl-lg">STT</th>
+                    <th class="py-2.5 px-3">Tài liệu tham khảo</th>
+                    <th class="py-2.5 px-3">Loại nguồn</th>
+                    <th class="py-2.5 px-3">Tiêu chí đánh giá</th>
+                    <th class="py-2.5 px-3 rounded-tr-lg">Xếp hạng</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.map(s => `
+                    <tr class="border-b border-marble-300 hover:bg-marble-200/50 transition">
+                      <td class="py-2.5 px-3 font-mono font-bold text-gilded-600 text-center">${s.stt}</td>
+                      <td class="py-2.5 px-3 text-walnut-900">${s.title}</td>
+                      <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-marble-200 text-walnut-800">${s.type}</span></td>
+                      <td class="py-2.5 px-3 text-walnut-700">${s.criteria}</td>
+                      <td class="py-2.5 px-3 whitespace-nowrap font-bold ${s.rank.includes('4') ? 'text-walnut-900' : 'text-gilded-600'}">${s.rank}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[11px] text-walnut-700 mt-3 pt-2 border-t border-marble-300"><strong>4 Tiêu chí thẩm định chuẩn:</strong> (1) Tác giả &amp; Cơ quan xuất bản uy tín; (2) Phương pháp phân tích luật viết &amp; án lệ khách quan; (3) Hệ thống trích dẫn minh bạch; (4) Tính cập nhật cao (2021–2024).</p>
+          </div>
+
+          ${renderEvidenceCard('bai2', isPrint)}
+        </div>
+      `;
+    }
+
+    function getBai3HTML(isPrint = false) {
+      const list = isPrint ? BAI3_TASKS : [BAI3_TASKS[currentBai3Task]];
+      return `
+        <div class="space-y-5">
+          <div class="bg-marble-50 border-l-4 border-gilded-500 p-4 rounded-r-xl border border-marble-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-gilded-600">Bài 3 • Mục 3.4 – Kỹ thuật Viết Prompt Hiệu quả (ChatGPT GPT-4o • 01/11/2026)</div>
+            <h3 class="font-serif font-bold text-walnut-900 text-2xl mt-0.5">Tối ưu hóa Năng lực LLMs qua 3 Tác vụ Học tập × 3 Cấp độ Prompt</h3>
+          </div>
+
+          ${!isPrint ? `
+            <div class="flex flex-wrap gap-2">
+              ${BAI3_TASKS.map((t, i) => `
+                <button onclick="setBai3Task(${i})" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition ${currentBai3Task===i ? 'bg-walnut-800 text-gilded-200 border border-gilded-400/55 shadow' : 'bg-marble-50 text-walnut-800 border border-marble-300 hover:bg-marble-200'}">
+                  Tác vụ ${i+1}: ${i===0?'Tóm tắt bài đọc':i===1?'Thuật toán Di truyền':'Mô hình OSI'}
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${list.map(t => `
+            <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300 space-y-4">
+              <div>
+                <h4 class="font-serif font-bold text-walnut-900 text-xl">${t.name}</h4>
+                <p class="text-xs text-walnut-700 mt-0.5"><strong>Mục tiêu:</strong> ${t.goal}</p>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl bg-marble-100 border border-marble-300 flex flex-col justify-between">
+                  <div>
+                    <div class="font-bold text-walnut-700 mb-1.5">1. Cơ bản (Basic)</div>
+                    <div class="font-mono text-[11px] bg-white p-2.5 rounded-lg border border-marble-300 text-walnut-800 whitespace-pre-line">${t.basicPrompt}</div>
+                  </div>
+                  <div class="mt-3 pt-2 border-t border-marble-300 text-walnut-700"><strong>Đầu ra GPT-4o:</strong> ${t.basicOut}</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-gilded-200/25 border border-gilded-400/50 flex flex-col justify-between">
+                  <div>
+                    <div class="font-bold text-gilded-600 mb-1.5">2. Cải tiến (Structured)</div>
+                    <div class="font-mono text-[11px] bg-white p-2.5 rounded-lg border border-gilded-400/40 text-walnut-800 whitespace-pre-line">${t.structPrompt}</div>
+                  </div>
+                  <div class="mt-3 pt-2 border-t border-gilded-400/35 text-walnut-800"><strong>Đầu ra GPT-4o:</strong> ${t.structOut}</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-walnut-900/5 border border-walnut-700/35 flex flex-col justify-between">
+                  <div>
+                    <div class="font-bold text-walnut-900 mb-1.5">3. Nâng cao (Advanced)</div>
+                    <div class="font-mono text-[11px] bg-white p-2.5 rounded-lg border border-walnut-700/25 text-walnut-900 whitespace-pre-line">${t.advPrompt}</div>
+                  </div>
+                  <div class="mt-3 pt-2 border-t border-walnut-700/20 text-walnut-900"><strong class="text-walnut-900">Đầu ra GPT-4o:</strong> ${t.advOut}</div>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300">
+              <h4 class="font-serif font-bold text-walnut-900 text-lg mb-2.5">🧠 Phân tích Sâu 4 Cơ chế LLM (Mức 4)</h4>
+              <ul class="text-xs text-walnut-700 space-y-2 leading-relaxed">
+                <li><strong>1. Constraints &amp; Formatting:</strong> Thu hẹp không gian xác suất đầu ra (Output Space), loại bỏ câu trả lời trung bình hóa.</li>
+                <li><strong>2. Role Prompting:</strong> Kích hoạt vùng tri thức chuyên gia (Latent Space) tương ứng trong dữ liệu huấn luyện.</li>
+                <li><strong>3. Chain-of-Thought (CoT):</strong> Buộc AI suy luận qua các bước trung gian, giảm mạnh hiện tượng ảo giác (Hallucination).</li>
+                <li><strong>4. Few-Shot Prompting:</strong> Cung cấp mẫu đầu ra giúp AI chuẩn hóa bảng biểu và cấu trúc trắc nghiệm phức tạp.</li>
+              </ul>
+            </div>
+            <div class="bg-walnut-950 text-marble-100 rounded-2xl p-5 border border-gilded-400/45">
+              <h4 class="font-serif font-bold text-gilded-300 text-lg mb-2.5">📌 Cheat-sheet Khung C.A.R.E &amp; 5 Mẹo Thực chiến</h4>
+              <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+                <div class="p-2 rounded-lg bg-white/5 border border-gilded-400/20"><strong class="text-gilded-300">C – Context:</strong> Ngữ cảnh &amp; đối tượng</div>
+                <div class="p-2 rounded-lg bg-white/5 border border-gilded-400/20"><strong class="text-gilded-300">A – Action:</strong> Động từ tác vụ rõ ràng</div>
+                <div class="p-2 rounded-lg bg-white/5 border border-gilded-400/20"><strong class="text-gilded-300">R – Role:</strong> Nhập vai chuyên gia</div>
+                <div class="p-2 rounded-lg bg-white/5 border border-gilded-400/20"><strong class="text-gilded-300">E – Execution:</strong> Định dạng &amp; dung lượng</div>
+              </div>
+              <p class="text-[11px] text-marble-300 leading-relaxed">
+                <strong>5 Mẹo:</strong> (1) Dùng con số cụ thể thay vì lệnh mơ hồ; (2) Dùng dấu phân cách <code>"""</code> hoặc <code>[]</code>; (3) Yêu cầu AI tự phản biện (Self-Correction); (4) Tinh chỉnh lặp lại (Iterative Prompting); (5) Luôn yêu cầu giải thích lý do các đáp án nhiễu sai.
+              </p>
+            </div>
+          </div>
+
+          ${renderEvidenceCard('bai3', isPrint)}
+        </div>
+      `;
+    }
+
+    function getBai4HTML(isPrint = false) {
+      return `
+        <div class="space-y-5">
+          <div class="bg-marble-50 border-l-4 border-gilded-500 p-4 rounded-r-xl border border-marble-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-gilded-600">Bài 4 • Mục 4.4 – Công cụ Hợp tác Trực tuyến cho Dự án Nhóm</div>
+            <h3 class="font-serif font-bold text-walnut-900 text-2xl mt-0.5">Điều phối Nhóm NCKH 9 Thành viên bằng Hệ sinh thái 4 Công cụ Đồng bộ</h3>
+            <p class="text-xs sm:text-sm text-walnut-700 mt-1"><strong>Bối cảnh:</strong> Điều phối nhóm nghiên cứu và thuyết trình học thuật bằng quy trình số hóa minh bạch. <strong>Vai trò của Uyển Nhi:</strong> Phụ trách khung lý luận chuyên môn &amp; điều phối tài nguyên phân nhóm.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+            <div class="bg-marble-50 p-4 rounded-2xl border border-marble-300">
+              <div class="flex items-center justify-between mb-1.5"><span class="font-bold text-walnut-900 text-sm">📋 1. Trello (Kanban + Butler)</span><span class="font-mono px-2 py-0.5 rounded bg-marble-200 text-gilded-600 font-bold text-[10px]">4 lần/tuần</span></div>
+              <p class="text-walnut-700 leading-relaxed">4 cột trạng thái (To-do, Doing, Review, Done), Labels ưu tiên, gắn thẻ thành viên, Due Date 100% thẻ và tự động hóa <strong>Butler</strong> nhắc hạn trước 24h.</p>
+            </div>
+            <div class="bg-marble-50 p-4 rounded-2xl border border-marble-300">
+              <div class="flex items-center justify-between mb-1.5"><span class="font-bold text-walnut-900 text-sm">📝 2. Google Docs (Cộng tác)</span><span class="font-mono px-2 py-0.5 rounded bg-marble-200 text-gilded-600 font-bold text-[10px]">1.800 từ • 7 góp ý</span></div>
+              <p class="text-walnut-700 leading-relaxed">Biên soạn trực tiếp nội dung trọng tâm, thực hiện phản biện chéo bằng <strong>Suggesting &amp; Comments</strong> và kiểm soát thay đổi bằng <strong>Version History</strong>.</p>
+            </div>
+            <div class="bg-marble-50 p-4 rounded-2xl border border-marble-300">
+              <div class="flex items-center justify-between mb-1.5"><span class="font-bold text-walnut-900 text-sm">☁️ 3. Google Drive (3 Tầng)</span><span class="font-mono px-2 py-0.5 rounded bg-marble-200 text-gilded-600 font-bold text-[10px]">Tìm &lt; 10 giây</span></div>
+              <p class="text-walnut-700 leading-relaxed">Cây thư mục <code>01_HanhChinh</code>, <code>02_TaiLieuThamKhao</code>, <code>03_BanThaoSanPham</code>, 100% đặt tên chuẩn và phân quyền Editor / Commenter.</p>
+            </div>
+            <div class="bg-marble-50 p-4 rounded-2xl border border-marble-300">
+              <div class="flex items-center justify-between mb-1.5"><span class="font-bold text-walnut-900 text-sm">💬 4. Discord (Trello Webhook)</span><span class="font-mono px-2 py-0.5 rounded bg-marble-200 text-gilded-600 font-bold text-[10px]">95% &lt; 2 giờ</span></div>
+              <p class="text-walnut-700 leading-relaxed">Phân kênh chuyên biệt, tích hợp <strong>Trello Webhook</strong> đẩy thông báo tức thì sang <code>#cap-nhat-tien-do</code> giúp nhóm trao đổi nhanh và minh bạch.</p>
+            </div>
+          </div>
+
+          <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300 overflow-x-auto">
+            <h4 class="font-serif font-bold text-walnut-900 text-lg mb-3">⚡ Bảng 3 Thách thức &amp; Giải pháp Tối ưu Quy trình</h4>
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-walnut-900 text-marble-50">
+                  <th class="py-2.5 px-3 rounded-tl-lg">Thách thức</th>
+                  <th class="py-2.5 px-3">Giải pháp triển khai</th>
+                  <th class="py-2.5 px-3 rounded-tr-lg">Kết quả (KPI)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-marble-300"><td class="py-2.5 px-3 font-semibold">Xung đột ghi đè trên Google Docs</td><td class="py-2.5 px-3">Quy ước tác giả chính dùng Editing; góp ý bắt buộc dùng Suggesting + gắn thẻ tên.</td><td class="py-2.5 px-3 font-bold text-gilded-600">Giảm 100% lỗi ghi đè</td></tr>
+                <tr class="border-b border-marble-300"><td class="py-2.5 px-3 font-semibold">Lộn xộn phiên bản file trên Drive</td><td class="py-2.5 px-3">Cây thư mục 3 cấp + chuẩn đặt tên thống nhất + phân quyền theo vai trò.</td><td class="py-2.5 px-3 font-bold text-gilded-600">100% chuẩn, tìm &lt; 10s</td></tr>
+                <tr><td class="py-2.5 px-3 font-semibold">Độ trễ phản hồi nhóm 9 người</td><td class="py-2.5 px-3">Tích hợp Trello Webhook sang Discord + gắn thẻ @Role theo phân nhóm.</td><td class="py-2.5 px-3 font-bold text-gilded-600">Phản hồi 95% trong 2h</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          ${renderEvidenceCard('bai4', isPrint)}
+        </div>
+      `;
+    }
+
+    function getBai5HTML(isPrint = false) {
+      return `
+        <div class="space-y-5">
+          <div class="bg-marble-50 border-l-4 border-gilded-500 p-4 rounded-r-xl border border-marble-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-gilded-600">Bài 5 • Mục 5.4 – Sáng tạo Nội dung Số với AI Tạo sinh</div>
+            <h3 class="font-serif font-bold text-walnut-900 text-2xl mt-0.5">Infographic: "5 Cạm bẫy Pháp lý Sinh viên Cần tránh khi Ký Hợp đồng Thuê trọ"</h3>
+            <p class="text-xs sm:text-sm text-walnut-700 mt-1">Ứng dụng <strong>AI Workflow Chaining</strong>: ChatGPT (R-C-T-F + Iterative Prompting V1→V2 rút gọn 30%) → DALL-E 3 / Gemini (Negative Constraints <code>"no text, pure white background"</code>) → Canva AI (Magic Design, Background Remover, lưới 12 cột &amp; font Việt V2→V3).</p>
+          </div>
+
+          <div class="bg-marble-50 rounded-2xl p-4 border border-marble-300">
+            <div class="flex justify-between text-xs font-semibold mb-2">
+              <span class="text-walnut-700">Đóng góp AI (~35% – Nguyên liệu thô)</span>
+              <span class="text-walnut-900">Sáng tạo &amp; Hiệu đính cá nhân (~65% – Pháp lý &amp; Thẩm mỹ)</span>
+            </div>
+            <div class="w-full h-4 rounded-full bg-marble-200 overflow-hidden flex border border-marble-300">
+              <div class="h-full bg-gilded-500 text-[10px] text-walnut-950 font-bold flex items-center justify-center" style="width:35%">35% AI</div>
+              <div class="h-full bg-gradient-to-r from-walnut-800 to-walnut-700 text-[10px] text-marble-50 font-bold flex items-center justify-center" style="width:65%">65% Cá nhân</div>
+            </div>
+          </div>
+
+          <!-- EMBEDDED VISUAL INFOGRAPHIC V3 (NEOCLASSICAL MARBLE & WALNUT) -->
+          <div class="rounded-2xl overflow-hidden shadow-xl border-2 border-gilded-400/50 max-w-2xl mx-auto bg-marble-50 print-avoid-break">
+            <div class="bg-gradient-to-br from-walnut-950 via-walnut-800 to-walnut-950 text-marble-50 px-6 py-6 text-center border-b-2 border-gilded-400">
+              <div class="inline-block px-3 py-1 rounded-full bg-gilded-500/25 border border-gilded-400 text-gilded-200 text-[10px] font-mono font-bold uppercase tracking-widest mb-2">Cẩm nang Pháp lý Sinh viên • Phiên bản V3</div>
+              <h4 class="font-serif text-2xl sm:text-3xl font-bold leading-tight">5 "CẠM BẪY" PHÁP LÝ SINH VIÊN CẦN TRÁNH KHI KÝ HỢP ĐỒNG THUÊ TRỌ</h4>
+              <p class="text-xs text-marble-300 mt-2">Đừng để mất oan tiền cọc chỉ vì bỏ qua 3 phút đọc kỹ trước khi đặt bút ký!</p>
+            </div>
+            <div class="p-5 space-y-3 bg-marble-100">
+              <div class="bg-marble-50 p-4 rounded-xl border-l-4 border-gilded-500 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-walnut-800 text-gilded-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-walnut-900 text-sm">01. Bẫy "Cọc miệng" &amp; điều kiện mất cọc mơ hồ</div>
+                  <p class="text-walnut-700 mt-0.5"><strong class="text-crimsonseal-700">Rủi ro:</strong> Đóng cọc không biên nhận hoặc ghi chung chung "hủy giữa chừng mất cọc".</p>
+                  <p class="text-walnut-800 mt-0.5"><strong class="text-gilded-600">Cách tránh:</strong> Ghi rõ số tiền, thời hạn và điều kiện hoàn/phạt cọc bằng văn bản (<strong>Điều 328 BLDS 2015</strong>).</p>
+                </div>
+              </div>
+              <div class="bg-marble-50 p-4 rounded-xl border-l-4 border-walnut-800 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-walnut-950 text-gilded-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-walnut-900 text-sm">02. Bẫy giá điện nước &amp; phụ phí ẩn</div>
+                  <p class="text-walnut-700 mt-0.5"><strong class="text-crimsonseal-700">Rủi ro:</strong> Bỏ trống đơn giá điện, nước, rác, wifi; cuối tháng bị thu cao bất hợp lý.</p>
+                  <p class="text-walnut-800 mt-0.5"><strong class="text-gilded-600">Cách tránh:</strong> Liệt kê cố định toàn bộ đơn giá vào phụ lục hợp đồng; đối chiếu định mức điện sinh hoạt Nhà nước.</p>
+                </div>
+              </div>
+              <div class="bg-marble-50 p-4 rounded-xl border-l-4 border-gilded-500 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-walnut-800 text-gilded-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-walnut-900 text-sm">03. Bẫy đền oan tài sản hư hại có sẵn</div>
+                  <p class="text-walnut-700 mt-0.5"><strong class="text-crimsonseal-700">Rủi ro:</strong> Trả phòng bị trừ cọc vì tường nứt, điều hòa rỉ nước hoặc hỏng khóa có sẵn từ trước.</p>
+                  <p class="text-walnut-800 mt-0.5"><strong class="text-gilded-600">Cách tránh:</strong> Lập Biên bản bàn giao hiện trạng, quay video/chụp ảnh rõ ngày giờ gửi Zalo xác nhận với chủ trọ.</p>
+                </div>
+              </div>
+              <div class="bg-marble-50 p-4 rounded-xl border-l-4 border-walnut-800 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-walnut-950 text-gilded-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-walnut-900 text-sm">04. Bẫy báo trước quá gấp &amp; tự gia hạn</div>
+                  <p class="text-walnut-700 mt-0.5"><strong class="text-crimsonseal-700">Rủi ro:</strong> Chủ nhà đòi phòng đột ngột hoặc ép báo trước 45–60 ngày không rõ phương thức.</p>
+                  <p class="text-walnut-800 mt-0.5"><strong class="text-gilded-600">Cách tránh:</strong> Thỏa thuận bình đẳng: cả hai bên báo trước tối thiểu 30 ngày bằng văn bản hoặc tin nhắn xác nhận.</p>
+                </div>
+              </div>
+              <div class="bg-marble-50 p-4 rounded-xl border-l-4 border-gilded-500 shadow-sm flex gap-3.5 items-start">
+                <div class="w-10 h-10 rounded-xl bg-walnut-800 text-gilded-300 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </div>
+                <div class="text-xs">
+                  <div class="font-bold text-walnut-900 text-sm">05. Bẫy ký với người không có thẩm quyền</div>
+                  <p class="text-walnut-700 mt-0.5"><strong class="text-crimsonseal-700">Rủi ro:</strong> Ký với môi giới hoặc người thuê cũ sang nhượng lại không có sự đồng ý của chủ nhà.</p>
+                  <p class="text-walnut-800 mt-0.5"><strong class="text-gilded-600">Cách tránh:</strong> Đối chiếu CCCD người cho thuê với giấy tờ chứng minh quyền sở hữu hoặc giấy ủy quyền hợp pháp.</p>
+                </div>
+              </div>
+
+              <div class="bg-walnut-950 text-marble-100 p-4 rounded-xl border border-gilded-400/55 text-xs space-y-1.5">
+                <div class="font-mono font-bold text-gilded-300 uppercase tracking-wider mb-1">✓ CHECKLIST 30 GIÂY TRƯỚC KHI ĐẶT BÚT KÝ</div>
+                <div>[✓] Lập 02 bản hợp đồng có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.</div>
+                <div>[✓] Ký nháy (ký tắt) vào góc dưới tất cả các trang, không chỉ trang cuối.</div>
+                <div>[✓] Chuyển khoản cọc ghi rõ nội dung: "Đặt cọc thuê phòng [Số] tại [Địa chỉ] từ ngày...".</div>
+                <div class="pt-2 mt-2 border-t border-white/15 text-[10px] text-marble-300 italic">Biên soạn &amp; thiết kế: Nguyễn Mai Uyển Nhi (MSSV: 25063269) | Biểu tượng có sự hỗ trợ của AI tạo sinh (DALL-E 3 / Gemini &amp; Canva AI).</div>
+              </div>
+            </div>
+          </div>
+
+          ${renderEvidenceCard('bai5', isPrint)}
+        </div>
+      `;
+    }
+
+    function getBai6HTML(isPrint = false) {
+      return `
+        <div class="space-y-5">
+          <div class="bg-marble-50 border-l-4 border-gilded-500 p-4 rounded-r-xl border border-marble-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-gilded-600">Bài 6 • Mục 6.4 – Sử dụng AI Có trách nhiệm &amp; Liêm chính Học thuật</div>
+            <h3 class="font-serif font-bold text-walnut-900 text-2xl mt-0.5">Chính sách AI Đại học, Kiểm chứng Ảo giác &amp; Bộ 06 Nguyên tắc Cá nhân</h3>
+          </div>
+
+          <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300 overflow-x-auto">
+            <h4 class="font-serif font-bold text-walnut-900 text-lg mb-3">🏛️ So sánh Chính sách AI: HLU – VNU – VinUni</h4>
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-walnut-900 text-marble-50">
+                  <th class="py-2 px-3 rounded-tl-lg">Tiêu chí</th>
+                  <th class="py-2 px-3">ĐH Luật Hà Nội (HLU)</th>
+                  <th class="py-2 px-3">ĐH Quốc gia Hà Nội (VNU)</th>
+                  <th class="py-2 px-3 rounded-tr-lg">Trường ĐH VinUni</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-marble-300"><td class="py-2 px-3 font-semibold">Định hướng</td><td class="py-2 px-3">Thận trọng, đề cao căn cứ pháp lý &amp; liêm chính.</td><td class="py-2 px-3">Khuyến khích ứng dụng có kiểm soát, nâng cao năng lực số.</td><td class="py-2 px-3">Tiên phong tích hợp chuẩn quốc tế (4 mức độ).</td></tr>
+                <tr class="border-b border-marble-300"><td class="py-2 px-3 font-semibold">Trích dẫn</td><td class="py-2 px-3">Bắt buộc kê khai công cụ &amp; mục đích sử dụng.</td><td class="py-2 px-3">Khuyến nghị APA 7 / IEEE &amp; lưu nhật ký prompt.</td><td class="py-2 px-3">Khai báo chi tiết tỷ lệ và vai trò của AI.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold">Giám sát</td><td class="py-2 px-3">Turnitin (trùng lặp &amp; AI detection) + Phản biện.</td><td class="py-2 px-3">Hệ thống kiểm tra đạo văn nội bộ &amp; quy chế.</td><td class="py-2 px-3">Turnitin AI Detection + đánh giá vấn đáp.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div class="bg-marble-50 rounded-2xl p-5 border border-gilded-400/55 space-y-2">
+              <h4 class="font-serif font-bold text-walnut-900 text-lg">🔍 Nhật ký Bắt lỗi "Ảo giác AI" (12/12/2026)</h4>
+              <p class="text-walnut-700"><strong>Thực nghiệm (Google Gemini):</strong> Xây dựng dàn ý tính vô hiệu giao dịch dùng USDT làm trung gian đổi ngoại tệ (Điều 105, 123, 124, 131 BLDS 2015).</p>
+              <p class="text-crimsonseal-700"><strong>Lỗi phát hiện:</strong> AI khẳng định sai <em>"Luật Công nghiệp Công nghệ số đã có hiệu lực từ năm 2024"</em> và nêu chung chung bản án sơ thẩm TP.HCM không số hiệu.</p>
+              <p class="text-walnut-900 font-semibold">→ Thẩm định 3 bước: Tra cứu Cổng TT Quốc hội &amp; Trang công bố bản án TAND tối cao để hiệu đính 100%.</p>
+            </div>
+            <div class="bg-walnut-950 text-marble-100 rounded-2xl p-5 border border-gilded-400/45 space-y-2">
+              <h4 class="font-serif font-bold text-gilded-300 text-lg">📌 Trích dẫn APA 7 &amp; Tuyên bố Minh bạch</h4>
+              <p class="font-mono text-[11px] bg-white/10 p-2.5 rounded-lg">Google. (2026). Gemini (Phiên bản tháng 12/2026) [Mô hình ngôn ngữ lớn]. https://gemini.google.com/</p>
+              <p class="italic text-marble-300 leading-relaxed">"Tác giả đã sử dụng Google Gemini (12/12/2026) để gợi ý khung dàn ý 4 hướng tiếp cận lý thuyết. Toàn bộ căn cứ pháp lý, án lệ, lập luận phản biện và văn bản hoàn chỉnh đều do tác giả tự tra cứu, kiểm chứng và biên soạn độc lập."</p>
+            </div>
+          </div>
+
+          <!-- EMBEDDED INFOGRAPHIC: 6 RESPONSIBLE AI PRINCIPLES -->
+          <div class="rounded-2xl overflow-hidden shadow-xl border border-gilded-400/55 bg-marble-50 print-avoid-break">
+            <div class="bg-gradient-to-r from-walnut-950 via-walnut-800 to-walnut-950 text-marble-50 px-6 py-5 text-center border-b border-gilded-400/50">
+              <h4 class="font-serif text-xl sm:text-2xl font-bold">SỬ DỤNG AI CÓ TRÁCH NHIỆM TRONG HỌC THUẬT</h4>
+              <p class="text-xs text-gilded-300 mt-1">Bộ 06 Nguyên tắc Cá nhân cho Sinh viên Luật &amp; Nghiên cứu Khoa học</p>
+            </div>
+            <div class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-marble-300"><div class="font-mono font-bold text-gilded-600 mb-1">01 • HUMAN-IN-THE-LOOP</div><p class="text-walnut-700">AI chỉ hỗ trợ gợi mở &amp; rà soát hình thức; 100% luận điểm chính do con người xây dựng.</p></div>
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-marble-300"><div class="font-mono font-bold text-gilded-600 mb-1">02 • KIỂM CHỨNG 100%</div><p class="text-walnut-700">Đối chiếu mọi điều luật, án lệ với văn bản gốc. Ngăn chặn tuyệt đối ảo giác dữ liệu.</p></div>
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-marble-300"><div class="font-mono font-bold text-gilded-600 mb-1">03 • MINH BẠCH &amp; APA 7</div><p class="text-walnut-700">Lưu nhật ký Prompt và công khai công cụ AI, phiên bản, phạm vi hỗ trợ.</p></div>
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-marble-300"><div class="font-mono font-bold text-gilded-600 mb-1">04 • BẢO VỆ SHTT</div><p class="text-walnut-700">Không đưa tài liệu nội bộ, giáo trình bản quyền hay dữ liệu nhạy cảm lên AI công cộng.</p></div>
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-marble-300"><div class="font-mono font-bold text-gilded-600 mb-1">05 • PHẢN BIỆN NGƯỢC</div><p class="text-walnut-700">Yêu cầu AI phản bác chính lập luận vừa nêu để chống thiên kiến &amp; Cognitive Offloading.</p></div>
+              <div class="p-3.5 rounded-xl bg-marble-100 border border-marble-300"><div class="font-mono font-bold text-gilded-600 mb-1">06 • TUÂN THỦ QUY CHẾ</div><p class="text-walnut-700">Kiểm tra giới hạn của từng giảng viên; tuyệt đối không dùng AI trong bài thi cá nhân.</p></div>
+            </div>
+            <div class="px-5 pb-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-gilded-200/25 border border-gilded-400/50">
+                <div class="font-bold text-walnut-900 mb-1">✓ NÊN LÀM (Hỗ trợ hợp lý)</div>
+                <ul class="text-walnut-800 space-y-1 list-disc pl-4"><li>Lập dàn ý &amp; gợi mở góc nhìn phản biện</li><li>Rà soát ngữ pháp, diễn đạt học thuật</li><li>Giải thích thuật ngữ khó &amp; lưu nhật ký Prompt</li></ul>
+              </div>
+              <div class="p-3.5 rounded-xl bg-crimsonseal-700/10 border border-crimsonseal-700/30">
+                <div class="font-bold text-crimsonseal-700 mb-1">✕ TRÁNH LÀM (Gian lận học thuật)</div>
+                <ul class="text-walnut-800 space-y-1 list-disc pl-4"><li>Sao chép nguyên văn bài viết do AI tạo để nộp</li><li>Tin tưởng tuyệt đối vào điều luật AI nêu</li><li>Che giấu việc sử dụng AI hoặc dùng làm bài thi</li></ul>
+              </div>
+            </div>
+          </div>
+
+          ${renderEvidenceCard('bai6', isPrint)}
+        </div>
+      `;
+    }
+
+    function getZapierHTML(isPrint = false) {
+      return `
+        <div class="space-y-5">
+          <div class="bg-marble-50 border-l-4 border-gilded-500 p-4 rounded-r-xl border border-marble-300">
+            <div class="font-mono text-[11px] font-bold uppercase text-gilded-600">Dự án Mở rộng • Bài 7D – Tự động hóa Quy trình No-code với Zapier</div>
+            <h3 class="font-serif font-bold text-walnut-900 text-2xl mt-0.5">Tự động hóa Gửi Email Chào mừng Thành viên Mới Câu lạc bộ Sinh viên</h3>
+            <p class="text-xs sm:text-sm text-walnut-700 mt-1">Thiết lập quy trình Trigger–Action kết nối Google Forms và Gmail qua 6 bước trên Zapier, giúp Ban Chủ nhiệm CLB tiết kiệm nhân lực, phản hồi tức thì và loại bỏ 100% sai sót thủ công.</p>
+          </div>
+
+          <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300">
+            <h4 class="font-serif font-bold text-walnut-900 text-lg mb-4 text-center">⚡ Sơ đồ Luồng Tự động hóa (Trigger – Action)</h4>
+            <div class="flex flex-col md:flex-row items-center justify-center gap-3 text-xs">
+              <div class="w-full md:w-60 p-4 rounded-xl bg-marble-100 border border-gilded-400/55 text-center">
+                <div class="text-2xl mb-1">📋</div>
+                <div class="font-bold text-walnut-900">TRIGGER: Google Forms</div>
+                <div class="text-walnut-700 mt-0.5">New Form Response (Đơn đăng ký CLB mới)</div>
+              </div>
+              <div class="text-gilded-600 font-bold text-xl">➔</div>
+              <div class="w-full md:w-52 p-4 rounded-xl bg-walnut-900/5 border border-walnut-700/35 text-center">
+                <div class="text-2xl mb-1">⚙️</div>
+                <div class="font-bold text-walnut-900">Zapier Engine</div>
+                <div class="text-walnut-700 mt-0.5">Ánh xạ [Họ tên], [Email], [Ban chuyên môn]</div>
+              </div>
+              <div class="text-gilded-600 font-bold text-xl">➔</div>
+              <div class="w-full md:w-60 p-4 rounded-xl bg-marble-100 border border-gilded-400/55 text-center">
+                <div class="text-2xl mb-1">✉️</div>
+                <div class="font-bold text-walnut-900">ACTION: Gmail</div>
+                <div class="text-walnut-700 mt-0.5">Send Email (Thư chào mừng cá nhân hóa)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-marble-50 rounded-2xl p-5 border border-marble-300 overflow-x-auto">
+            <h4 class="font-serif font-bold text-walnut-900 text-lg mb-3">💡 3 Ý tưởng Tự động hóa Mở rộng cho CLB</h4>
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-walnut-900 text-marble-50">
+                  <th class="py-2 px-3 rounded-tl-lg">Ý tưởng</th>
+                  <th class="py-2 px-3">Trigger</th>
+                  <th class="py-2 px-3">Action</th>
+                  <th class="py-2 px-3 rounded-tr-lg">Giá trị cốt lõi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-marble-300"><td class="py-2 px-3 font-semibold">1. Quản lý đăng ký &amp; nhắc lịch sự kiện</td><td class="py-2 px-3">Google Forms (New Response)</td><td class="py-2 px-3">Google Calendar (Add Attendee)</td><td class="py-2 px-3">Giảm tỷ lệ quên lịch (no-show).</td></tr>
+                <tr class="border-b border-marble-300"><td class="py-2 px-3 font-semibold">2. Nhắc lịch họp nội bộ định kỳ</td><td class="py-2 px-3">Google Calendar (-24h)</td><td class="py-2 px-3">Discord / Slack (Message)</td><td class="py-2 px-3">Duy trì kỷ luật, giảm nhắc thủ công.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold">3. Cảnh báo phản hồi đánh giá thấp</td><td class="py-2 px-3">Forms + Filter (Điểm ≤ 3/5)</td><td class="py-2 px-3">Gmail (Cảnh báo Ban Chủ nhiệm)</td><td class="py-2 px-3">Xử lý kịp thời vấn đề sau sự kiện.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function getProjectsWrapperHTML() {
+      const tabs = [
+        { id: 'bai1', label: 'Bài 1: Tệp & Thư mục' },
+        { id: 'bai2', label: 'Bài 2: Tìm kiếm Học thuật' },
+        { id: 'bai3', label: 'Bài 3: Prompt Engineering' },
+        { id: 'bai4', label: 'Bài 4: Hợp tác Nhóm' },
+        { id: 'bai5', label: 'Bài 5: Sáng tạo AI' },
+        { id: 'bai6', label: 'Bài 6: AI Có trách nhiệm' },
+        { id: 'zapier', label: 'Mở rộng: Zapier' }
+      ];
+      let content = '';
+      if (currentProjectTab === 'bai1') content = getBai1HTML(false);
+      else if (currentProjectTab === 'bai2') content = getBai2HTML(false);
+      else if (currentProjectTab === 'bai3') content = getBai3HTML(false);
+      else if (currentProjectTab === 'bai4') content = getBai4HTML(false);
+      else if (currentProjectTab === 'bai5') content = getBai5HTML(false);
+      else if (currentProjectTab === 'bai6') content = getBai6HTML(false);
+      else if (currentProjectTab === 'zapier') content = getZapierHTML(false);
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap gap-1.5 pb-3 border-b border-marble-300">
+            ${tabs.map(t => `
+              <button onclick="openSection('projects', '${t.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold transition ${currentProjectTab===t.id ? 'bg-walnut-800 text-gilded-200 border border-gilded-400/55 shadow-sm' : 'bg-marble-50 text-walnut-800 border border-marble-300 hover:bg-marble-200'}">
+                ${t.label}
+              </button>
+            `).join('')}
+          </div>
+          ${content}
+        </div>
+      `;
+    }
+
+    function getReflectionAndRubricHTML(isPrint = false) {
+      const rubricItems = [
+        { stt: 1, name: "Thiết kế & cấu trúc Portfolio", max: "3đ", desc: "Trang bìa giới thiệu Nguyễn Mai Uyển Nhi, không gian 3D Phòng Xử Án Tân Cổ Điển (Cột Corinthian, Gỗ Óc Chó, Đá Cẩm Thạch, 3 chế độ ánh sáng), 2 Infographic & xuất PDF chuẩn.", action: "closeModal(); resetOverview();", pdfKey: null },
+        { stt: 2, name: "Nhiệm vụ 1: Quản lý tệp & thư mục", max: "1đ", desc: "Mô phỏng quản lý thư mục tương tác, quy tắc đặt tên chuẩn hóa & hồ sơ PDF minh chứng 13 trang (26 ảnh thực hành).", action: "openSection('projects', 'bai1')", pdfKey: "bai1" },
+        { stt: 3, name: "Nhiệm vụ 2: Tìm kiếm & đánh giá", max: "1đ", desc: "5 chuỗi truy vấn (>4 toán tử nâng cao), bảng lọc tương tác 10 nguồn Luật Kinh tế & báo cáo PDF minh chứng 7 trang.", action: "openSection('projects', 'bai2')", pdfKey: "bai2" },
+        { stt: 4, name: "Nhiệm vụ 3: Viết Prompt hiệu quả", max: "1đ", desc: "So sánh 3 tác vụ × 3 cấp độ trên GPT-4o, phân tích 4 cơ chế LLM, Khung C.A.R.E & báo cáo PDF 6 trang.", action: "openSection('projects', 'bai3')", pdfKey: "bai3" },
+        { stt: 5, name: "Nhiệm vụ 4: Hợp tác trực tuyến", max: "1đ", desc: "Hệ sinh thái Trello (Butler) – Docs – Drive – Discord (Webhook) + Zapier & báo cáo PDF minh chứng 6 trang.", action: "openSection('projects', 'bai4')", pdfKey: "bai4" },
+        { stt: 6, name: "Nhiệm vụ 5: Sáng tạo nội dung AI", max: "1đ", desc: "Trưng bày trực quan Infographic V3 thuê trọ (custom SVG), tỷ trọng 35% AI – 65% Cá nhân & báo cáo PDF 11 trang.", action: "openSection('projects', 'bai5')", pdfKey: "bai5" },
+        { stt: 7, name: "Nhiệm vụ 6: AI có trách nhiệm", max: "1đ", desc: "So sánh chính sách HLU–VNU–VinUni, kiểm chứng ảo giác AI, APA 7, Infographic 6 nguyên tắc & báo cáo PDF 5 trang.", action: "openSection('projects', 'bai6')", pdfKey: "bai6" },
+        { stt: 8, name: "Tổng kết & đánh giá bản thân", max: "1đ", desc: "Phân tích sâu sắc sự trưởng thành, thách thức & kế hoạch ứng dụng vào học bổng, Pháp chế, Cao học và khởi nghiệp.", action: "openSection('reflection')", pdfKey: null }
+      ];
+
+      return `
+        <div class="space-y-6">
+          <div class="bg-gradient-to-r from-walnut-950 via-walnut-800 to-walnut-950 text-marble-50 rounded-2xl p-6 border border-gilded-400/55 shadow-md">
+            <div class="font-mono text-[10px] uppercase tracking-widest text-gilded-300 mb-1">Trang Tổng kết &amp; Đánh giá Bản thân</div>
+            <h3 class="font-serif text-2xl sm:text-3xl font-bold">Hành trình Trưởng thành của Sinh viên Luật Kinh doanh trong Kỷ nguyên Số</h3>
+            <p class="text-xs sm:text-sm text-marble-200 mt-2 leading-relaxed">
+              Việc kiến tạo một không gian Phòng Xử Án Tân Cổ Điển 3D để kết nối 6 bài tập thực hành, dự án tự động hóa Zapier và toàn bộ hồ sơ minh chứng PDF không chỉ là bài kết thúc học phần, mà còn là dấu mốc rèn luyện tư duy pháp lý chuẩn mực kết hợp năng lực làm chủ công nghệ số có trách nhiệm.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
+            <div class="bg-marble-50 p-4 rounded-2xl border border-marble-300">
+              <div class="font-bold text-walnut-900 text-sm mb-1">1. Bản lĩnh Đạo đức AI &amp; Thẩm định Pháp lý</div>
+              <p class="text-walnut-700 leading-relaxed">Thực nghiệm kiểm chứng ảo giác dữ liệu của AI và đối chiếu văn bản quy phạm pháp luật gốc giúp khắc sâu nguyên tắc cốt lõi: AI là công cụ hỗ trợ, tư duy phản biện pháp lý của con người mới mang giá trị quyết định.</p>
+            </div>
+            <div class="bg-marble-50 p-4 rounded-2xl border border-marble-300">
+              <div class="font-bold text-walnut-900 text-sm mb-1">2. Làm chủ Tổ chức Tri thức &amp; Tra cứu Nguồn luật</div>
+              <p class="text-walnut-700 leading-relaxed">Kết hợp cấu trúc thư mục khoa học (Bài 1) với hơn 4 toán tử tìm kiếm học thuật (Bài 2) giúp tối ưu tốc độ thu thập tài liệu nghiên cứu và án lệ chất lượng cao.</p>
+            </div>
+            <div class="bg-marble-50 p-4 rounded-2xl border border-marble-300">
+              <div class="font-bold text-walnut-900 text-sm mb-1">3. Prompt Engineering &amp; Điều phối Nhóm Hiệu quả</div>
+              <p class="text-walnut-700 leading-relaxed">Ứng dụng Khung C.A.R.E, Chain-of-Thought (Bài 3) cùng hệ sinh thái Trello – Docs – Drive – Discord (Bài 4) và Zapier giúp quy trình làm việc nhóm minh bạch và đồng bộ.</p>
+            </div>
+            <div class="bg-marble-50 p-4 rounded-2xl border border-marble-300">
+              <div class="font-bold text-walnut-900 text-sm mb-1">4. Kế hoạch Ứng dụng Tương lai</div>
+              <p class="text-walnut-700 leading-relaxed">Vận dụng trực tiếp vào mục tiêu chinh phục <strong>học bổng xuất sắc</strong>, rà soát hợp đồng khi thực tập <strong>Pháp chế doanh nghiệp</strong>, nghiên cứu bậc <strong>Cao học Luật</strong> và chuẩn bị nền tảng vững chắc cho dự định <strong>kinh doanh riêng</strong>.</p>
+            </div>
+          </div>
+
+          <div class="bg-marble-50 rounded-2xl p-5 border border-gilded-400/55 shadow-sm overflow-x-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 class="font-serif font-bold text-walnut-900 text-xl">🏆 Bảng Đối chiếu 8 Tiêu chí Rubric (Mục tiêu Mức 4: 10/10 điểm)</h4>
+                <p class="text-xs text-walnut-700">Bảng kiểm nhanh giúp Giảng viên mở trực tiếp từng bài và từng tệp PDF minh chứng của Nguyễn Mai Uyển Nhi.</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-walnut-900 text-gilded-300 border border-gilded-400/55 text-xs font-mono font-bold">MỨC 4 • XUẤT SẮC</span>
+            </div>
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-walnut-900 text-marble-50">
+                  <th class="py-2.5 px-3 text-center rounded-tl-lg">STT</th>
+                  <th class="py-2.5 px-3">Tiêu chí Rubric</th>
+                  <th class="py-2.5 px-3 text-center">Điểm</th>
+                  <th class="py-2.5 px-3">Minh chứng đáp ứng Mức 4</th>
+                  ${!isPrint ? '<th class="py-2.5 px-3 text-center rounded-tr-lg">Xem</th>' : ''}
+                </tr>
+              </thead>
+              <tbody>
+                ${rubricItems.map(it => `
+                  <tr class="border-b border-marble-300 hover:bg-marble-200/50">
+                    <td class="py-2.5 px-3 font-mono font-bold text-center text-gilded-600">${it.stt}</td>
+                    <td class="py-2.5 px-3 font-bold text-walnut-900">${it.name}</td>
+                    <td class="py-2.5 px-3 text-center font-mono font-bold text-walnut-900">${it.max}</td>
+                    <td class="py-2.5 px-3 text-walnut-700">${it.desc}</td>
+                    ${!isPrint ? `<td class="py-2.5 px-3 text-center"><div class="inline-flex items-center gap-1"><button onclick="${it.action}" class="px-2.5 py-1 rounded-lg bg-walnut-800 hover:bg-walnut-900 text-marble-50 font-semibold text-[11px] whitespace-nowrap">Mở →</button>${it.pdfKey ? `<button onclick="openPdfLightbox('${it.pdfKey}')" class="px-2 py-1 rounded-lg bg-gilded-500/20 hover:bg-gilded-500/35 text-walnut-900 border border-gilded-400/55 font-semibold text-[11px] whitespace-nowrap" title="Xem nhanh PDF minh chứng">📕 PDF</button>` : ''}</div></td>` : ''}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // D. UI INTERACTIONS
+    // =========================================================
+    function openSection(section, subTab = null) {
+      if (subTab) currentProjectTab = subTab;
+      const modal = document.getElementById('content-modal');
+      const body = document.getElementById('modal-body');
+      const title = document.getElementById('modal-title');
+      const subtitle = document.getElementById('modal-subtitle');
+      const icon = document.getElementById('modal-icon');
+
+      if (section === 'intro') {
+        icon.textContent = '⚖️';
+        subtitle.textContent = 'Chủ Tọa Đường • Hồ sơ Cá nhân & Sở thích';
+        title.textContent = 'Giới thiệu – Nguyễn Mai Uyển Nhi (25063269)';
+        body.innerHTML = getIntroHTML();
+      } else if (section === 'projects') {
+        icon.textContent = '🏛️';
+        subtitle.textContent = 'Grand Courtroom • 6 Bài tập, Minh chứng PDF & Zapier';
+        title.textContent = 'Hệ thống Dự án & Hồ sơ Minh chứng Thực hành';
+        body.innerHTML = getProjectsWrapperHTML();
+      } else if (section === 'reflection') {
+        icon.textContent = '👑';
+        subtitle.textContent = 'Hàng Cột Corinthian • Phản ánh & Đối chiếu Rubric';
+        title.textContent = 'Trang Tổng kết & Bảng Rubric Mức 4';
+        body.innerHTML = getReflectionAndRubricHTML(false);
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      body.scrollTop = 0;
+
+      document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('bg-walnut-700', 'text-gilded-200'));
+      const activeNav = document.getElementById('nav-' + section);
+      if (activeNav) activeNav.classList.add('bg-walnut-700', 'text-gilded-200');
+
+      document.querySelectorAll('.modal-quick-btn').forEach(b => {
+        b.classList.toggle('bg-gilded-500/30', b.dataset.sec === section);
+        b.classList.toggle('text-gilded-200', b.dataset.sec === section);
+      });
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('content-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      const body = document.getElementById('modal-body');
+      if (body) body.innerHTML = '';
+    }
+
+    function setFinderFolder(folder) {
+      finderFolder = folder;
+      document.getElementById('modal-body').innerHTML = getProjectsWrapperHTML();
+    }
+
+    function setBai2Filter(cat) {
+      currentBai2Filter = cat;
+      document.getElementById('modal-body').innerHTML = getProjectsWrapperHTML();
+    }
+
+    function setBai3Task(idx) {
+      currentBai3Task = idx;
+      document.getElementById('modal-body').innerHTML = getProjectsWrapperHTML();
+    }
+
+    function hideFloatingCard() {
+      document.getElementById('floating-card').classList.add('hidden');
+    }
+
+    function openCurrentBuildingContent() {
+      const b = BUILDINGS[currentBuildingIdx];
+      openSection(b.section, b.subTab);
+    }
+
+    function nextBuilding() {
+      focusBuilding((currentBuildingIdx + 1) % BUILDINGS.length, false);
+    }
+
+    function openPrintMode() {
+      const container = document.getElementById('print-content');
+      container.innerHTML = `
+        <div class="border-4 border-double border-walnut-900 rounded-2xl p-8 text-center space-y-4 mb-8 bg-marble-50">
+          <div class="font-mono text-xs font-bold uppercase tracking-widest text-gilded-600">Đại học Quốc gia Hà Nội • Trường Đại học Luật (VNU-UL)</div>
+          <div class="w-24 h-24 mx-auto rounded-2xl overflow-hidden border-2 border-gilded-400 shadow-md">
+            <img src="assets/portrait.jpg" alt="Nguyễn Mai Uyển Nhi" class="w-full h-full object-cover object-top" />
+          </div>
+          <h1 class="font-serif text-4xl font-bold text-walnut-900">HỒ SƠ PORTFOLIO KỸ THUẬT SỐ</h1>
+          <p class="text-sm font-semibold text-walnut-700">Học phần: Nhập môn Công nghệ số và Ứng dụng Trí tuệ nhân tạo</p>
+          <div class="max-w-md mx-auto bg-white border border-marble-300 rounded-xl p-4 text-left text-xs space-y-1.5 mt-4">
+            <div><strong>Sinh viên thực hiện:</strong> Nguyễn Mai Uyển Nhi</div>
+            <div><strong>Mã số sinh viên:</strong> 25063269</div>
+            <div><strong>Ngành học:</strong> Luật Kinh doanh – Trường ĐH Luật (VNU-UL)</div>
+            <div><strong>Email liên hệ:</strong> uyennhi5507@gmail.com</div>
+            <div><strong>Sở thích:</strong> Đọc sách, chơi nhạc cụ, chơi cờ vua &amp; du lịch</div>
+          </div>
+        </div>
+
+        <h2 class="font-serif text-2xl font-bold text-walnut-900 border-b-2 border-gilded-500 pb-2 mb-4">PHẦN I. GIỚI THIỆU BẢN THÂN &amp; ĐỊNH HƯỚNG</h2>
+        ${getIntroHTML()}
+
+        <div class="print-break-before pt-4">
+          <h2 class="font-serif text-2xl font-bold text-walnut-900 border-b-2 border-gilded-500 pb-2 mb-4">PHẦN II. HỆ THỐNG HÓA 6 BÀI TẬP &amp; DỰ ÁN ZAPIER</h2>
+          <div class="space-y-8">
+            ${getBai1HTML(true)}
+            <div class="print-break-before pt-2">${getBai2HTML(true)}</div>
+            <div class="print-break-before pt-2">${getBai3HTML(true)}</div>
+            <div class="print-break-before pt-2">${getBai4HTML(true)}</div>
+            <div class="print-break-before pt-2">${getBai5HTML(true)}</div>
+            <div class="print-break-before pt-2">${getBai6HTML(true)}</div>
+            <div class="print-break-before pt-2">${getZapierHTML(true)}</div>
+          </div>
+        </div>
+
+        <div class="print-break-before pt-4">
+          <h2 class="font-serif text-2xl font-bold text-walnut-900 border-b-2 border-gilded-500 pb-2 mb-4">PHẦN III. TỔNG KẾT &amp; BẢNG ĐỐI CHIẾU RUBRIC MỨC 4</h2>
+          ${getReflectionAndRubricHTML(true)}
+        </div>
+      `;
+      document.getElementById('print-dossier').classList.add('active');
+    }
+
+    function closePrintMode() {
+      document.getElementById('print-dossier').classList.remove('active');
+    }
+
+    // =========================================================
+    // E. PROCEDURAL NEOCLASSICAL TEXTURES (MARBLE, WALNUT, FLUTED, GOLD)
+    // =========================================================
+    function makeMarbleFloorTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#F6F2EA';
+      ctx.fillRect(0, 0, 512, 512);
+      // Subtle marble veins
+      ctx.strokeStyle = 'rgba(182, 168, 148, 0.28)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 24; i++) {
+        ctx.beginPath();
+        let x = Math.random() * 512, y = Math.random() * 512;
+        ctx.moveTo(x, y);
+        for (let s = 0; s < 6; s++) {
+          x += (Math.random() - 0.35) * 90;
+          y += (Math.random() - 0.5) * 70;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      // Large tile grid lines
+      ctx.strokeStyle = 'rgba(155, 138, 118, 0.45)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= 512; i += 128) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 4);
+      return tex;
+    }
+
+    function makeWalnutTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#4B3120';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 512; y += 3) {
+        const shade = Math.sin(y * 0.08) * 14 + (Math.random() - 0.5) * 12;
+        const r = Math.max(40, Math.min(110, 75 + shade));
+        const g = Math.max(25, Math.min(78, 49 + shade * 0.7));
+        const b = Math.max(15, Math.min(55, 32 + shade * 0.45));
+        ctx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
+        ctx.fillRect(0, y, 512, 3);
+      }
+      // Subtle recessed panel frame outline
+      ctx.strokeStyle = 'rgba(26, 15, 8, 0.55)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(24, 24, 464, 464);
+      ctx.strokeStyle = 'rgba(130, 92, 60, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(32, 32, 448, 448);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeFlutedColumnTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      const flutes = 20;
+      const fw = 512 / flutes;
+      for (let i = 0; i < flutes; i++) {
+        const grad = ctx.createLinearGradient(i * fw, 0, (i + 1) * fw, 0);
+        grad.addColorStop(0.0, '#D7C4A3');
+        grad.addColorStop(0.18, '#F6ECD8');
+        grad.addColorStop(0.5, '#C4AE8A');
+        grad.addColorStop(0.82, '#F6ECD8');
+        grad.addColorStop(1.0, '#D7C4A3');
+        ctx.fillStyle = grad;
+        ctx.fillRect(i * fw, 0, fw + 1, 256);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeFriezeTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#EFE6D5';
+      ctx.fillRect(0, 0, 512, 128);
+      // Classical ornamental acanthus scroll pattern along frieze
+      ctx.strokeStyle = '#A68854';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(0, 10, 512, 108);
+      for (let x = 24; x < 512; x += 64) {
+        ctx.beginPath();
+        ctx.arc(x, 64, 22, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(150, 120, 70, 0.55)';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + 32, 64, 14, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(181, 139, 59, 0.7)';
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 1);
+      return tex;
+    }
+
+    function makeGoldSealTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(110, 96, 18, 128, 128, 128);
+      grad.addColorStop(0, '#FFF1C2');
+      grad.addColorStop(0.55, '#D4AF62');
+      grad.addColorStop(1, '#8C6623');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+      // Embossed rings & minimalist Scales of Justice
+      ctx.strokeStyle = '#6D4C14';
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(128, 128, 106, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(128, 128, 88, 0, Math.PI * 2); ctx.stroke();
+      // Scales icon
+      ctx.strokeStyle = '#5B3E0E';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(128, 66); ctx.lineTo(128, 184); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(86, 184); ctx.lineTo(170, 184); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(74, 98); ctx.lineTo(182, 98); ctx.stroke();
+      ctx.beginPath(); ctx.arc(82, 134, 20, 0, Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(174, 134, 20, 0, Math.PI); ctx.stroke();
+      return new THREE.CanvasTexture(c);
+    }
+
+    // =========================================================
+    // F. THREE.JS 3D GRAND NEOCLASSICAL COURTROOM ENGINE
+    // =========================================================
+    let scene, camera, renderer;
+    let hemiLight, sunLight, fillLight, benchSpot;
+    let candleLights = [];
+    let flameMeshes = [];
+    let dustParticles;
+    let judgeArmPivot = null;
+    let judgeHead = null;
+    let gavelRipple = null;
+    let officerGroups = [];
+    let lawyerAnims = [];
+
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let isLerpingCamera = false;
+    let camTargetPos = new THREE.Vector3(0, 12.5, 31);
+    let camLookAtTarget = new THREE.Vector3(0, 5.2, -2.5);
+    let currentLookAt = new THREE.Vector3(0, 5.2, -2.5);
+
+    let orbitTheta = 0.08;
+    let orbitPhi = 1.24;
+    let orbitRadius = 35;
+
+    function init3DCourtroom() {
+      const container = document.getElementById('canvas-container');
+      try {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xDFD4C2);
+        scene.fog = new THREE.FogExp2(0xDFD4C2, 0.008);
+
+        camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 250);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Lighting (Studio Gallery Marble Daylight by default)
+        hemiLight = new THREE.HemisphereLight(0xFFFDF8, 0x8F7A62, 0.92);
+        scene.add(hemiLight);
+
+        sunLight = new THREE.DirectionalLight(0xFFF8EB, 1.15);
+        sunLight.position.set(22, 34, 24);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        const d = 28;
+        sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.camera.near = 4; sunLight.shadow.camera.far = 100;
+        scene.add(sunLight);
+
+        fillLight = new THREE.DirectionalLight(0xF4DEC0, 0.45);
+        fillLight.position.set(-20, 16, 16);
+        scene.add(fillLight);
+
+        benchSpot = new THREE.PointLight(0xFFE5A3, 0.35, 28);
+        benchSpot.position.set(0, 13.5, -1.5);
+        scene.add(benchSpot);
+
+        // Materials
+        const matMarbleFloor = new THREE.MeshStandardMaterial({ map: makeMarbleFloorTexture(), roughness: 0.32, metalness: 0.06 });
+        const matStoneEdge = new THREE.MeshStandardMaterial({ color: 0xCFC7BC, roughness: 0.62, metalness: 0.08 });
+        const matIvory = new THREE.MeshStandardMaterial({ color: 0xF1E7D5, roughness: 0.48, metalness: 0.06 });
+        const matFlutedCol = new THREE.MeshStandardMaterial({ map: makeFlutedColumnTexture(), roughness: 0.45, metalness: 0.08 });
+        const matFrieze = new THREE.MeshStandardMaterial({ map: makeFriezeTexture(), roughness: 0.55, metalness: 0.1 });
+        const matWalnut = new THREE.MeshStandardMaterial({ map: makeWalnutTexture(), roughness: 0.52, metalness: 0.12 });
+        const matWalnutDark = new THREE.MeshStandardMaterial({ color: 0x352115, roughness: 0.58, metalness: 0.12 });
+        const matGold = new THREE.MeshStandardMaterial({ color: 0xD8B05C, roughness: 0.28, metalness: 0.82 });
+        const matGoldSeal = new THREE.MeshStandardMaterial({ map: makeGoldSealTexture(), roughness: 0.26, metalness: 0.78 });
+        const matLeather = new THREE.MeshStandardMaterial({ color: 0x22262C, roughness: 0.55, metalness: 0.15 });
+        const matWax = new THREE.MeshStandardMaterial({ color: 0xFFFBF2, roughness: 0.65 });
+        const matFlame = new THREE.MeshBasicMaterial({ color: 0xFFAE2B });
+
+        // Soft gallery backdrop floor
+        const studioFloor = new THREE.Mesh(
+          new THREE.CircleGeometry(95, 64),
+          new THREE.MeshStandardMaterial({ color: 0xD3C6B2, roughness: 0.92 })
+        );
+        studioFloor.rotation.x = -Math.PI / 2;
+        studioFloor.position.y = -0.68;
+        studioFloor.receiveShadow = true;
+        scene.add(studioFloor);
+
+        // =====================================================
+        // 1. ELEVATED CIRCULAR WHITE MARBLE ROTUNDA PLATFORM
+        // =====================================================
+        const stageBase = new THREE.Mesh(new THREE.CylinderGeometry(19.2, 19.6, 0.7, 72), matStoneEdge);
+        stageBase.position.y = -0.33; stageBase.receiveShadow = true; scene.add(stageBase);
+
+        const stageRim = new THREE.Mesh(new THREE.CylinderGeometry(18.7, 19.0, 0.34, 72), matIvory);
+        stageRim.position.y = 0.17; stageRim.receiveShadow = true; scene.add(stageRim);
+
+        const marbleTop = new THREE.Mesh(new THREE.CylinderGeometry(18.2, 18.2, 0.08, 72), matMarbleFloor);
+        marbleTop.position.y = 0.36; marbleTop.receiveShadow = true; scene.add(marbleTop);
+
+        // Inlaid antique gold concentric floor rings
+        [17.4, 11.4].forEach(r => {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 10, 84), matGold);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 0.41;
+          scene.add(ring);
+        });
+
+        // =====================================================
+        // 2. SEMICIRCULAR CORINTHIAN COLONNADE & CURVED ENTABLATURE
+        // =====================================================
+        const colonnadeR = 12.6;
+        const colTopY = 13.4;
+
+        // Helper to build a single fluted Corinthian column
+        function createCorinthianColumn(baseY, topY, radius) {
+          const g = new THREE.Group();
+          const h = topY - baseY;
+          // Marble plinth + torus base
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(radius * 2.7, 0.35, radius * 2.7), matIvory);
+          plinth.position.y = baseY + 0.175; plinth.castShadow = true; g.add(plinth);
+          const torus = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.12, 0.18, 10, 20), matIvory);
+          torus.rotation.x = Math.PI / 2; torus.position.y = baseY + 0.45; g.add(torus);
+          // Fluted marble shaft
+          const shaftH = h - 1.75;
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, shaftH, 24), matFlutedCol);
+          shaft.position.y = baseY + 0.52 + shaftH / 2;
+          shaft.castShadow = true; shaft.receiveShadow = true; g.add(shaft);
+          // Gilded Corinthian capital (neck ring + bell + foliage clusters + abacus)
+          const neckY = topY - 1.25;
+          const neck = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.92, 0.11, 8, 20), matGold);
+          neck.rotation.x = Math.PI / 2; neck.position.y = neckY; g.add(neck);
+          const bell = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.28, radius * 0.9, 0.95, 16), matGold);
+          bell.position.y = neckY + 0.52; bell.castShadow = true; g.add(bell);
+          for (let a = 0; a < 8; a++) {
+            const ang = (a / 8) * Math.PI * 2;
+            const leaf = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.32, 8, 8), matGold);
+            leaf.position.set(Math.cos(ang) * radius * 1.05, neckY + 0.65, Math.sin(ang) * radius * 1.05);
+            g.add(leaf);
+          }
+          const abacus = new THREE.Mesh(new THREE.BoxGeometry(radius * 2.85, 0.28, radius * 2.85), matIvory);
+          abacus.position.y = topY - 0.14; abacus.castShadow = true; g.add(abacus);
+          return g;
+        }
+
+        // 4 majestic paired columns along rear semicircle (matching reference photo)
+        const colPairs = [
+          { angles: [-1.14, -0.94], isOuter: true },
+          { angles: [-0.42, -0.24], isOuter: false },
+          { angles: [0.24, 0.42], isOuter: false },
+          { angles: [0.94, 1.14], isOuter: true }
+        ];
+
+        colPairs.forEach(pair => {
+          const midA = (pair.angles[0] + pair.angles[1]) / 2;
+          const pedW = pair.isOuter ? 4.4 : 3.7;
+          const pedH = pair.isOuter ? 3.2 : 2.9;
+          const pedD = pair.isOuter ? 2.6 : 2.2;
+          const pedGroup = new THREE.Group();
+          pedGroup.position.set(Math.sin(midA) * colonnadeR, 0.4, -Math.cos(midA) * colonnadeR);
+          pedGroup.rotation.y = -midA;
+
+          const pedBody = new THREE.Mesh(new THREE.BoxGeometry(pedW, pedH, pedD), matWalnut);
+          pedBody.position.y = pedH / 2; pedBody.castShadow = true; pedBody.receiveShadow = true; pedGroup.add(pedBody);
+          const pedBase = new THREE.Mesh(new THREE.BoxGeometry(pedW + 0.35, 0.32, pedD + 0.35), matWalnutDark);
+          pedBase.position.y = 0.16; pedGroup.add(pedBase);
+          const pedCap = new THREE.Mesh(new THREE.BoxGeometry(pedW + 0.38, 0.28, pedD + 0.38), matWalnutDark);
+          pedCap.position.y = pedH + 0.14; pedGroup.add(pedCap);
+          scene.add(pedGroup);
+
+          pair.angles.forEach(ang => {
+            const col = createCorinthianColumn(0.4 + pedH + 0.28, colTopY, pair.isOuter ? 0.66 : 0.56);
+            col.position.set(Math.sin(ang) * colonnadeR, 0, -Math.cos(ang) * colonnadeR);
+            scene.add(col);
+          });
+        });
+
+        // Sweeping Curved Semicircular Entablature, Carved Frieze & Stepped Cornice
+        const arcSegs = 28;
+        const startA = -1.24, endA = 1.24;
+        const stepA = (endA - startA) / arcSegs;
+        for (let i = 0; i < arcSegs; i++) {
+          const a = startA + (i + 0.5) * stepA;
+          const segLen = colonnadeR * stepA + 0.12;
+          const segG = new THREE.Group();
+          segG.position.set(Math.sin(a) * colonnadeR, colTopY, -Math.cos(a) * colonnadeR);
+          segG.rotation.y = -a;
+
+          // Architrave
+          const arch = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.55, 2.2), matIvory);
+          arch.position.y = 0.275; arch.castShadow = true; segG.add(arch);
+          // Gold bead molding
+          const bead = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.02, 0.12, 2.34), matGold);
+          bead.position.y = 0.58; segG.add(bead);
+          // Sculpted frieze
+          const frieze = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.88, 2.15), matFrieze);
+          frieze.position.y = 1.06; frieze.castShadow = true; segG.add(frieze);
+          // Projecting stepped cornice
+          const cornice1 = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.04, 0.32, 2.75), matIvory);
+          cornice1.position.y = 1.66; cornice1.castShadow = true; segG.add(cornice1);
+          const cornice2 = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.06, 0.28, 3.25), matIvory);
+          cornice2.position.y = 1.96; cornice2.castShadow = true; segG.add(cornice2);
+
+          scene.add(segG);
+        }
+
+        // 2 Hanging Golden Medallions symmetrically between outer and inner column pairs
+        [-0.69, 0.69].forEach(ang => {
+          const med = new THREE.Group();
+          med.position.set(Math.sin(ang) * (colonnadeR - 0.5), 9.2, -Math.cos(ang) * (colonnadeR - 0.5));
+          med.rotation.y = -ang;
+          const outerWood = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.26, 32), matWalnutDark);
+          outerWood.rotation.x = Math.PI / 2; outerWood.castShadow = true; med.add(outerWood);
+          const goldDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.32, 32), matGoldSeal);
+          goldDisc.rotation.x = Math.PI / 2; med.add(goldDisc);
+          const goldRim = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.09, 10, 32), matGold);
+          goldRim.position.z = 0.14; med.add(goldRim);
+          scene.add(med);
+        });
+
+        // =====================================================
+        // 3. CENTRAL JUDGE'S BENCH & ARCHED CANOPY THRONE
+        // =====================================================
+        const judgeGroup = new THREE.Group();
+        judgeGroup.position.set(0, 0.4, -4.4);
+
+        // Raised judge platform
+        const jFloor = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.42, 4.4), matWalnutDark);
+        jFloor.position.y = 0.21; jFloor.receiveShadow = true; judgeGroup.add(jFloor);
+
+        // Main wide walnut judge desk
+        const jDesk = new THREE.Mesh(new THREE.BoxGeometry(11.4, 2.5, 2.0), matWalnut);
+        jDesk.position.set(0, 1.65, 0.65); jDesk.castShadow = true; jDesk.receiveShadow = true; judgeGroup.add(jDesk);
+        const jDeskTop = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.24, 2.45), matWalnutDark);
+        jDeskTop.position.set(0, 2.98, 0.65); jDeskTop.castShadow = true; judgeGroup.add(jDeskTop);
+
+        // Center elevated judge podium front + golden circular emblem
+        const jCenter = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.85, 2.3), matWalnut);
+        jCenter.position.set(0, 1.82, 0.85); jCenter.castShadow = true; judgeGroup.add(jCenter);
+        const jCenterTop = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.24, 2.6), matWalnutDark);
+        jCenterTop.position.set(0, 3.3, 0.85); judgeGroup.add(jCenterTop);
+        const jSeal = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.14, 24), matGoldSeal);
+        jSeal.rotation.x = Math.PI / 2; jSeal.position.set(0, 2.35, 2.02); judgeGroup.add(jSeal);
+
+        // Judge's ornate arched canopy throne behind center seat
+        const canopyBack = new THREE.Mesh(new THREE.BoxGeometry(3.1, 5.2, 0.45), matWalnut);
+        canopyBack.position.set(0, 3.2, -1.45); canopyBack.castShadow = true; judgeGroup.add(canopyBack);
+        [-1.45, 1.45].forEach(px => {
+          const pil = new THREE.Mesh(new THREE.BoxGeometry(0.38, 5.3, 0.65), matWalnutDark);
+          pil.position.set(px, 3.2, -1.35); judgeGroup.add(pil);
+        });
+        // Arched crown molding above canopy (smooth half-cylinder arch)
+        const archCrown = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.78, 0.72, 24, 1, false, 0, Math.PI), matWalnutDark);
+        archCrown.rotation.z = Math.PI / 2;
+        archCrown.rotation.y = Math.PI / 2;
+        archCrown.scale.set(1, 0.62, 1);
+        archCrown.position.set(0, 5.75, -1.35); archCrown.castShadow = true; judgeGroup.add(archCrown);
+
+        // Flanking leather judicial chairs
+        [-3.4, 3.4].forEach(cx => {
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.25, 1.2), matLeather);
+          seat.position.set(cx, 1.5, -0.75); judgeGroup.add(seat);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.2, 0.25), matLeather);
+          back.position.set(cx, 2.7, -1.25); back.castShadow = true; judgeGroup.add(back);
+        });
+
+        // Sound block & golden tap ripple on center desk (aligned directly under Judge's gavel)
+        const gavelBlock = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.14, 18), matGold);
+        gavelBlock.position.set(0.91, 3.49, 1.32); judgeGroup.add(gavelBlock);
+
+        gavelRipple = new THREE.Mesh(
+          new THREE.RingGeometry(0.34, 0.46, 24),
+          new THREE.MeshBasicMaterial({ color: 0xF5D076, transparent: true, opacity: 0, side: THREE.DoubleSide })
+        );
+        gavelRipple.rotation.x = -Math.PI / 2;
+        gavelRipple.position.set(0.91, 3.57, 1.32);
+        judgeGroup.add(gavelRipple);
+
+        // Leather-bound Law Codex on left side of judge's desk
+        const codex = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.68), new THREE.MeshStandardMaterial({ color: 0x6E2220, roughness: 0.6 }));
+        codex.position.set(-0.92, 3.49, 0.88); codex.rotation.y = 0.12; judgeGroup.add(codex);
+        const codexPages = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.04, 0.6), new THREE.MeshStandardMaterial({ color: 0xFAF5E8, roughness: 0.8 }));
+        codexPages.position.set(-0.92, 3.57, 0.88); codexPages.rotation.y = 0.12; judgeGroup.add(codexPages);
+
+        // =====================================================
+        // 3B. CHARACTER MATERIALS & PRESIDING JUDGE (THẨM PHÁN CHỦ TỌA)
+        // =====================================================
+        const matRobeBlack = new THREE.MeshStandardMaterial({ color: 0x15171C, roughness: 0.78, metalness: 0.05 });
+        const matCollarWhite = new THREE.MeshStandardMaterial({ color: 0xFCFBF8, roughness: 0.45 });
+        const matSkin = new THREE.MeshStandardMaterial({ color: 0xEEC5A6, roughness: 0.58 });
+        const matHairDark = new THREE.MeshStandardMaterial({ color: 0x241B16, roughness: 0.7 });
+        const matHairSilver = new THREE.MeshStandardMaterial({ color: 0xBEB9B0, roughness: 0.62 });
+        const matPoliceNavy = new THREE.MeshStandardMaterial({ color: 0x1C2E46, roughness: 0.62, metalness: 0.08 });
+        const matPoliceShirt = new THREE.MeshStandardMaterial({ color: 0xDCE6F2, roughness: 0.55 });
+        const matLawyerCharcoal = new THREE.MeshStandardMaterial({ color: 0x262D38, roughness: 0.65 });
+        const matCrimsonTie = new THREE.MeshStandardMaterial({ color: 0x7C2D2B, roughness: 0.55 });
+        const matBoot = new THREE.MeshStandardMaterial({ color: 0x141211, roughness: 0.42, metalness: 0.25 });
+        const matPaper = new THREE.MeshStandardMaterial({ color: 0xFAF6EE, roughness: 0.8 });
+
+        // Seated Presiding Judge inside judgeGroup
+        const judgeFigure = new THREE.Group();
+        judgeFigure.position.set(0, 0, -0.32);
+
+        // Judge high-back throne cushion seat
+        const jSeat = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.28, 1.35), matLeather);
+        jSeat.position.set(0, 1.75, -0.15); judgeFigure.add(jSeat);
+
+        // Black judicial robe torso & draped cape shoulders
+        const jTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.74, 1.85, 18), matRobeBlack);
+        jTorso.position.set(0, 2.75, 0); jTorso.castShadow = true; judgeFigure.add(jTorso);
+        const jShoulders = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 12), matRobeBlack);
+        jShoulders.scale.set(1.22, 0.52, 0.76);
+        jShoulders.position.set(0, 3.6, 0); jShoulders.castShadow = true; judgeFigure.add(jShoulders);
+
+        // Crisp white judicial collar & twin pleated jabot bands
+        const jCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.26, 14), matCollarWhite);
+        jCollar.position.set(0, 3.82, 0.08); judgeFigure.add(jCollar);
+        [-0.09, 0.09].forEach(bx => {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 0.06), matCollarWhite);
+          band.position.set(bx, 3.55, 0.46); band.rotation.x = -0.15; judgeFigure.add(band);
+        });
+
+        // Judge Head, Neck, Silver Hair & Gold-rimmed Spectacles
+        const jNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.24, 12), matSkin);
+        jNeck.position.set(0, 3.92, 0.04); judgeFigure.add(jNeck);
+
+        judgeHead = new THREE.Group();
+        judgeHead.position.set(0, 4.24, 0.06);
+        const jCranium = new THREE.Mesh(new THREE.SphereGeometry(0.35, 18, 16), matSkin);
+        jCranium.scale.set(0.94, 1.05, 0.96); jCranium.castShadow = true; judgeHead.add(jCranium);
+        const jHairTop = new THREE.Mesh(new THREE.SphereGeometry(0.365, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), matHairSilver);
+        jHairTop.position.set(0, 0.04, -0.03); judgeHead.add(jHairTop);
+        const jHairBack = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 12, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.45), matHairSilver);
+        jHairBack.position.set(0, -0.04, -0.08); judgeHead.add(jHairBack);
+        // Gold-rimmed glasses
+        [-0.11, 0.11].forEach(gx => {
+          const lens = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.012, 8, 16), matGold);
+          lens.position.set(gx, 0.02, 0.32); judgeHead.add(lens);
+        });
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.014, 0.014), matGold);
+        bridge.position.set(0, 0.02, 0.32); judgeHead.add(bridge);
+        judgeFigure.add(judgeHead);
+
+        // Judge Left Arm resting calmly on Law Codex
+        const jLeftUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.72, 12), matRobeBlack);
+        jLeftUpper.position.set(-0.66, 3.45, 0.25); jLeftUpper.rotation.x = 0.75; jLeftUpper.rotation.z = 0.22;
+        judgeFigure.add(jLeftUpper);
+        const jLeftFore = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.68, 12), matRobeBlack);
+        jLeftFore.position.set(-0.78, 3.55, 0.76); jLeftFore.rotation.x = Math.PI / 2 - 0.12;
+        judgeFigure.add(jLeftFore);
+        const jLeftHand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), matSkin);
+        jLeftHand.position.set(-0.82, 3.58, 1.08); judgeFigure.add(jLeftHand);
+
+        // Judge Animated Right Arm + Gavel Pivot
+        const jRightShoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.56, 12), matRobeBlack);
+        jRightShoulder.position.set(0.64, 3.48, 0.22); jRightShoulder.rotation.x = 0.68; jRightShoulder.rotation.z = -0.2;
+        judgeFigure.add(jRightShoulder);
+
+        judgeArmPivot = new THREE.Group();
+        judgeArmPivot.position.set(0.74, 3.74, 0.42); // Elbow pivot aligned for exact gavel tap
+        const jRightFore = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.19, 0.72, 12), matRobeBlack);
+        jRightFore.rotation.x = Math.PI / 2; jRightFore.position.set(0.08, 0.02, 0.34);
+        jRightFore.castShadow = true; judgeArmPivot.add(jRightFore);
+        const jRightCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.08, 12), matCollarWhite);
+        jRightCuff.rotation.x = Math.PI / 2; jRightCuff.position.set(0.12, 0.02, 0.68);
+        judgeArmPivot.add(jRightCuff);
+        const jRightHand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), matSkin);
+        jRightHand.position.set(0.15, 0.02, 0.76); judgeArmPivot.add(jRightHand);
+
+        // Sculpted Walnut & Gold Judicial Gavel held in right hand
+        const gavelG = new THREE.Group();
+        gavelG.position.set(0.17, 0.05, 0.78);
+        const gHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.72, 10), matWalnutDark);
+        gHandle.rotation.x = Math.PI / 2; gHandle.position.set(0, 0, 0.08); gavelG.add(gHandle);
+        const gHead = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.38, 14), matWalnut);
+        gHead.position.set(0, 0.02, 0.44); gHead.castShadow = true; gavelG.add(gHead);
+        [-0.14, 0.14].forEach(gy => {
+          const gBand = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.045, 14), matGold);
+          gBand.position.set(0, 0.02 + gy, 0.44); gavelG.add(gBand);
+        });
+        judgeArmPivot.add(gavelG);
+        judgeFigure.add(judgeArmPivot);
+
+        judgeGroup.add(judgeFigure);
+
+        scene.add(judgeGroup);
+
+        // =====================================================
+        // 4. OCTAGONAL-CURVED FRONT ADVOCATES' BAR WITH GOLD SEAL
+        // =====================================================
+        const barGroup = new THREE.Group();
+        barGroup.position.set(0, 0.4, 2.5);
+
+        // Center front panel + 2 angled side wings (seamless 3-bay bar)
+        const barSegments = [
+          { x: 0, z: 1.55, w: 4.8, ry: 0 },
+          { x: -4.1, z: 0.78, w: 4.2, ry: 0.36 },
+          { x: 4.1, z: 0.78, w: 4.2, ry: -0.36 }
+        ];
+        barSegments.forEach(seg => {
+          const sg = new THREE.Group();
+          sg.position.set(seg.x, 0, seg.z);
+          sg.rotation.y = seg.ry;
+          const body = new THREE.Mesh(new THREE.BoxGeometry(seg.w, 2.35, 1.15), matWalnut);
+          body.position.y = 1.175; body.castShadow = true; body.receiveShadow = true; sg.add(body);
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(seg.w + 0.16, 0.28, 1.32), matWalnutDark);
+          plinth.position.y = 0.14; sg.add(plinth);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(seg.w + 0.22, 0.24, 1.48), matWalnutDark);
+          rail.position.y = 2.42; rail.castShadow = true; sg.add(rail);
+          barGroup.add(sg);
+        });
+
+        // 4 Gilded corner corbel pilasters along the front bar
+        [[-2.4, 1.55], [2.4, 1.55], [-5.95, 0.05], [5.95, 0.05]].forEach(([px, pz]) => {
+          const pil = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.45, 1.32), matWalnutDark);
+          pil.position.set(px, 1.225, pz); pil.castShadow = true; barGroup.add(pil);
+          const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 1.42), matGold);
+          corbel.position.set(px, 2.22, pz); barGroup.add(corbel);
+        });
+
+        // Prominent sculpted Circular Gold Seal Medallion on center front face
+        const mainSealFrame = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.11, 12, 36), matGold);
+        mainSealFrame.position.set(0, 1.28, 2.18); barGroup.add(mainSealFrame);
+        const mainSealDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.14, 36), matGoldSeal);
+        mainSealDisc.rotation.x = Math.PI / 2; mainSealDisc.position.set(0, 1.28, 2.14); barGroup.add(mainSealDisc);
+
+        scene.add(barGroup);
+
+        // =====================================================
+        // 4B. JUDICIAL POLICE / BAILIFFS (CHẤP HÀNH VIÊN & CẢNH SÁT TƯ PHÁP)
+        // =====================================================
+        function createJudicialOfficer(x, z, rotY) {
+          const g = new THREE.Group();
+          g.position.set(x, 0.4, z);
+          g.rotation.y = rotY;
+
+          // Boots & uniform trousers standing at attention
+          [-0.2, 0.2].forEach(lx => {
+            const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.42), matBoot);
+            boot.position.set(lx, 0.11, 0.06); boot.castShadow = true; g.add(boot);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.13, 1.68, 12), matPoliceNavy);
+            leg.position.set(lx, 1.04, 0); leg.castShadow = true; g.add(leg);
+          });
+
+          // Uniform tunic, belt, gold buckle, buttons & epaulettes
+          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 1.38, 14), matPoliceNavy);
+          torso.position.y = 2.55; torso.castShadow = true; g.add(torso);
+          const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.385, 0.385, 0.14, 14), matBoot);
+          belt.position.y = 1.98; g.add(belt);
+          const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), matGold);
+          buckle.position.set(0, 1.98, 0.38); g.add(buckle);
+
+          // Shirt V-collar & navy tie
+          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.18, 12), matPoliceShirt);
+          collar.position.set(0, 3.22, 0.04); g.add(collar);
+          const tie = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.48, 0.05), matBoot);
+          tie.position.set(0, 2.95, 0.39); g.add(tie);
+
+          // Gold chest badge & uniform buttons
+          const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 10), matGold);
+          badge.rotation.x = Math.PI / 2; badge.position.set(0.19, 2.86, 0.39); g.add(badge);
+          [2.72, 2.48, 2.24].forEach(by => {
+            const btn = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), matGold);
+            btn.position.set(0, by, 0.4); g.add(btn);
+          });
+
+          // Gold shoulder epaulettes & arms straight at attention
+          [-0.46, 0.46].forEach(sx => {
+            const ep = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.16), matGold);
+            ep.position.set(sx * 0.85, 3.24, 0); g.add(ep);
+            const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 10), matPoliceNavy);
+            shoulder.position.set(sx, 3.12, 0); g.add(shoulder);
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.105, 1.24, 12), matPoliceNavy);
+            arm.position.set(sx * 1.08, 2.48, 0); arm.castShadow = true; g.add(arm);
+            const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), matSkin);
+            hand.position.set(sx * 1.08, 1.82, 0.02); g.add(hand);
+          });
+
+          // Head & Peaked Judicial Police Cap (Mũ kê-pi)
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.18, 10), matSkin);
+          neck.position.y = 3.36; g.add(neck);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 16, 14), matSkin);
+          head.scale.set(0.95, 1.06, 0.96); head.position.y = 3.64; head.castShadow = true; g.add(head);
+
+          const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.30, 0.14, 16), matPoliceNavy);
+          capBand.position.y = 3.84; g.add(capBand);
+          const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.31, 0.16, 16), matPoliceNavy);
+          capCrown.position.y = 3.97; capCrown.castShadow = true; g.add(capCrown);
+          const capGoldTrim = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.022, 8, 20), matGold);
+          capGoldTrim.rotation.x = Math.PI / 2; capGoldTrim.position.y = 3.82; g.add(capGoldTrim);
+          const capVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.33, 0.04, 16, 1, false, -Math.PI * 0.45, Math.PI * 0.9), matBoot);
+          capVisor.position.set(0, 3.8, 0.12); g.add(capVisor);
+          const capCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), matGold);
+          capCrest.position.set(0, 3.94, 0.33); g.add(capCrest);
+
+          scene.add(g);
+          officerGroups.push({ group: g, phase: x * 0.5 + z * 0.3 });
+        }
+
+        // 2 Officers flanking the Judge's Bench + 2 Officers flanking the Advocates' Bar
+        createJudicialOfficer(-7.1, -3.5, 0.16);
+        createJudicialOfficer(7.1, -3.5, -0.16);
+        createJudicialOfficer(-7.7, 3.35, 0.44);
+        createJudicialOfficer(7.7, 3.35, -0.44);
+
+        // =====================================================
+        // 4C. TRIAL ADVOCATES AT SPEAKING LECTERNS (LUẬT SƯ TRANH TỤNG)
+        // =====================================================
+        function createAdvocateWithLectern(x, z, rotY, isRobeStyle, phaseOffset) {
+          const pairG = new THREE.Group();
+          pairG.position.set(x, 0.4, z);
+          pairG.rotation.y = rotY;
+
+          // Sleek Walnut Speaking Lectern (Bục phát biểu) standing in front of lawyer (+Z local)
+          const lec = new THREE.Group();
+          lec.position.set(0, 0, 0.95);
+          const lBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 0.85), matWalnutDark);
+          lBase.position.y = 0.09; lec.add(lBase);
+          const lPost = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.25, 0.58), matWalnut);
+          lPost.position.y = 1.28; lPost.castShadow = true; lec.add(lPost);
+          const lEmblem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 16), matGold);
+          lEmblem.rotation.x = Math.PI / 2; lEmblem.position.set(0, 1.72, 0.3); lec.add(lEmblem);
+          const lDesk = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.12, 0.92), matWalnutDark);
+          lDesk.position.set(0, 2.46, 0.04); lDesk.rotation.x = -0.24; lDesk.castShadow = true; lec.add(lDesk);
+          // Open white legal brief pages on lectern
+          const lPages = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.05, 0.62), matPaper);
+          lPages.position.set(0, 2.54, 0.02); lPages.rotation.x = -0.24; lec.add(lPages);
+          pairG.add(lec);
+
+          // Trial Advocate Figure standing behind lectern
+          const adv = new THREE.Group();
+          const suitMat = isRobeStyle ? matRobeBlack : matLawyerCharcoal;
+
+          [-0.18, 0.18].forEach(lx => {
+            const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.38), matBoot);
+            shoe.position.set(lx, 0.09, 0.05); adv.add(shoe);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.12, 1.65, 12), suitMat);
+            leg.position.set(lx, 0.98, 0); leg.castShadow = true; adv.add(leg);
+          });
+
+          const torso = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.39, isRobeStyle ? 0.56 : 0.35, 1.48, 14),
+            suitMat
+          );
+          torso.position.y = 2.48; torso.castShadow = true; adv.add(torso);
+
+          // Shirt & white lawyer bands or crimson tie
+          const shirt = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.22, 12), matCollarWhite);
+          shirt.position.set(0, 3.2, 0.04); adv.add(shirt);
+          if (isRobeStyle) {
+            [-0.06, 0.06].forEach(bx => {
+              const band = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.32, 0.05), matCollarWhite);
+              band.position.set(bx, 3.0, 0.38); adv.add(band);
+            });
+          } else {
+            const tie = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.44, 0.05), matCrimsonTie);
+            tie.position.set(0, 2.94, 0.37); adv.add(tie);
+          }
+
+          // Head & hair
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.18, 10), matSkin);
+          neck.position.y = 3.34; adv.add(neck);
+          const headG = new THREE.Group();
+          headG.position.y = 3.62;
+          const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), matSkin);
+          cranium.scale.set(0.94, 1.05, 0.96); cranium.castShadow = true; headG.add(cranium);
+          const hair = new THREE.Mesh(new THREE.SphereGeometry(0.295, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), matHairDark);
+          hair.position.set(0, 0.03, -0.02); headG.add(hair);
+          adv.add(headG);
+
+          // Resting arm on lectern
+          const restArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.10, 0.95, 10), suitMat);
+          restArm.position.set(-0.46, 2.75, 0.34); restArm.rotation.x = 0.72; restArm.rotation.z = 0.1;
+          adv.add(restArm);
+          const restHand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), matSkin);
+          restHand.position.set(-0.42, 2.48, 0.72); adv.add(restHand);
+
+          // Animated speaking gesture arm
+          const gesturePivot = new THREE.Group();
+          gesturePivot.position.set(0.46, 3.08, 0.04);
+          const gUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.105, 0.62, 10), suitMat);
+          gUpper.position.set(0.04, -0.22, 0.18); gUpper.rotation.x = 0.65; gesturePivot.add(gUpper);
+          const gFore = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.09, 0.56, 10), suitMat);
+          gFore.position.set(0.06, -0.32, 0.55); gFore.rotation.x = 1.35; gesturePivot.add(gFore);
+          const gHand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), matSkin);
+          gHand.position.set(0.06, -0.28, 0.84); gesturePivot.add(gHand);
+          adv.add(gesturePivot);
+
+          pairG.add(adv);
+          scene.add(pairG);
+          lawyerAnims.push({ arm: gesturePivot, head: headG, phase: phaseOffset });
+        }
+
+        // Left Lead Advocate (Advocate Robe) & Right Co-Counsel (Charcoal Suit), framing the central Gold Seal cleanly
+        createAdvocateWithLectern(-3.55, 7.1, Math.PI - 0.34, true, 0.0);
+        createAdvocateWithLectern(3.55, 7.1, Math.PI + 0.34, false, 2.4);
+
+        // =====================================================
+        // 5. CURVED WALNUT BALUSTRADES & 2 GRAND GOLDEN CANDELABRAS
+        // =====================================================
+        function createCandelabra(xPos, zPos) {
+          const g = new THREE.Group();
+          g.position.set(xPos, 0.4, zPos);
+
+          // Paneled walnut pedestal
+          const pBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.35, 2.8), matWalnutDark);
+          pBase.position.y = 0.175; g.add(pBase);
+          const pBody = new THREE.Mesh(new THREE.BoxGeometry(2.35, 3.1, 2.35), matWalnut);
+          pBody.position.y = 1.9; pBody.castShadow = true; pBody.receiveShadow = true; g.add(pBody);
+          const pCap = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.32, 2.85), matWalnutDark);
+          pCap.position.y = 3.55; pCap.castShadow = true; g.add(pCap);
+
+          // Golden Candelabra Base & Sculpted Stem
+          const cY = 3.72;
+          const cPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 0.35, 16), matGold);
+          cPlinth.position.y = cY + 0.175; g.add(cPlinth);
+          const cStem1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 1.8, 14), matGold);
+          cStem1.position.y = cY + 1.25; cStem1.castShadow = true; g.add(cStem1);
+          const cOrb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), matGold);
+          cOrb.position.y = cY + 2.2; g.add(cOrb);
+          const cStem2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.4, 14), matGold);
+          cStem2.position.y = cY + 3.0; g.add(cStem2);
+
+          // 5 Candle cups (1 center + 4 curved arms)
+          const candlePositions = [
+            [0, cY + 3.85, 0],
+            [0.95, cY + 3.45, 0],
+            [-0.95, cY + 3.45, 0],
+            [0, cY + 3.45, 0.95],
+            [0, cY + 3.45, -0.95]
+          ];
+          // Horizontal ornate crossbars
+          const armX = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.9, 10), matGold);
+          armX.rotation.z = Math.PI / 2; armX.position.y = cY + 3.1; g.add(armX);
+          const armZ = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.9, 10), matGold);
+          armZ.rotation.x = Math.PI / 2; armZ.position.y = cY + 3.1; g.add(armZ);
+
+          candlePositions.forEach(([cx, cy, cz]) => {
+            const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.12, 0.22, 12), matGold);
+            cup.position.set(cx, cy - 0.1, cz); g.add(cup);
+            const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 10), matWax);
+            wax.position.set(cx, cy + 0.3, cz); g.add(wax);
+            const flame = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 8), matFlame);
+            flame.position.set(cx, cy + 0.74, cz); g.add(flame);
+            flameMeshes.push(flame);
+          });
+
+          const pLight = new THREE.PointLight(0xFFCB6B, 0.65, 22);
+          pLight.position.set(0, cY + 4.4, 0);
+          g.add(pLight);
+          candleLights.push(pLight);
+
+          scene.add(g);
+        }
+
+        createCandelabra(-14.8, 1.8);
+        createCandelabra(14.8, 1.8);
+
+        // Curved Walnut Balustrades connecting outer column pedestals to candelabra pedestals
+        [-1, 1].forEach(side => {
+          const steps = 10;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const ang = side * (1.22 + t * 0.44);
+            const r = 13.0 + t * 1.65;
+            const bx = Math.sin(ang) * r;
+            const bz = -Math.cos(ang) * r;
+            // Baluster spindle
+            const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.75, 8), matWalnutDark);
+            bal.position.set(bx, 1.35, bz); bal.castShadow = true; scene.add(bal);
+            // Rail segment
+            if (i < steps) {
+              const t2 = (i + 1) / steps;
+              const ang2 = side * (1.22 + t2 * 0.44);
+              const r2 = 13.0 + t2 * 1.65;
+              const mx = (bx + Math.sin(ang2) * r2) / 2;
+              const mz = (bz - Math.cos(ang2) * r2) / 2;
+              const rail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 0.95), matWalnut);
+              rail.position.set(mx, 2.3, mz);
+              rail.rotation.y = Math.atan2(Math.sin(ang2) * r2 - bx, -Math.cos(ang2) * r2 - bz);
+              rail.castShadow = true;
+              scene.add(rail);
+              const lowRail = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.95), matWalnutDark);
+              lowRail.position.set(mx, 0.54, mz);
+              lowRail.rotation.y = rail.rotation.y;
+              scene.add(lowRail);
+            }
+          }
+        });
+
+        // 6. FLOATING GOLDEN DUST MOTES
+        const pGeo = new THREE.BufferGeometry();
+        const pCount = 110;
+        const pPos = new Float32Array(pCount * 3);
+        for (let i = 0; i < pCount; i++) {
+          pPos[i * 3] = (Math.random() - 0.5) * 42;
+          pPos[i * 3 + 1] = Math.random() * 17 + 1.5;
+          pPos[i * 3 + 2] = (Math.random() - 0.5) * 36;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        dustParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xD4AF62, size: 0.22, transparent: true, opacity: 0.65 }));
+        scene.add(dustParticles);
+
+        // Create 3D Projected Pins
+        createPins();
+
+        // Pointer & Wheel Controls
+        container.addEventListener('pointerdown', (e) => {
+          if (introVisible) return;
+          isDragging = true;
+          autoRotate = false;
+          isLerpingCamera = false;
+          prevPointer = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!isDragging || introVisible) return;
+          const dx = e.clientX - prevPointer.x;
+          const dy = e.clientY - prevPointer.y;
+          prevPointer = { x: e.clientX, y: e.clientY };
+          orbitTheta -= dx * 0.0055;
+          orbitPhi = Math.max(0.42, Math.min(1.44, orbitPhi - dy * 0.0045));
+          updateCameraFromOrbit();
+        });
+        window.addEventListener('pointerup', () => { isDragging = false; });
+
+        container.addEventListener('wheel', (e) => {
+          if (introVisible) return;
+          autoRotate = false;
+          isLerpingCamera = false;
+          orbitRadius = Math.max(14, Math.min(54, orbitRadius + e.deltaY * 0.025));
+          updateCameraFromOrbit();
+        }, { passive: true });
+
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        updateCameraFromOrbit();
+        animate();
+      } catch (err) {
+        console.warn('3D courtroom initialization notice:', err);
+      }
+    }
+
+    function updateCameraFromOrbit() {
+      camera.position.x = currentLookAt.x + orbitRadius * Math.sin(orbitPhi) * Math.sin(orbitTheta);
+      camera.position.y = currentLookAt.y + orbitRadius * Math.cos(orbitPhi);
+      camera.position.z = currentLookAt.z + orbitRadius * Math.sin(orbitPhi) * Math.cos(orbitTheta);
+      camera.lookAt(currentLookAt);
+    }
+
+    function createPins() {
+      const layer = document.getElementById('pins-layer');
+      layer.innerHTML = '';
+      BUILDINGS.forEach((b, idx) => {
+        const pin = document.createElement('button');
+        pin.id = 'pin-' + idx;
+        pin.className = 'pin-3d whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-walnut-950/90 hover:bg-walnut-700 text-marble-50 border border-gilded-400 shadow-lg text-xs font-medium cursor-pointer';
+        pin.innerHTML = `<span class="w-2 h-2 rounded-full bg-gilded-400 pin-dot"></span><span>${b.icon} ${b.shortName}</span><span class="text-[10px] text-gilded-300 font-mono hidden sm:inline">• ${b.roleTag}</span>`;
+        pin.onclick = () => focusBuilding(idx, false);
+        layer.appendChild(pin);
+      });
+    }
+
+    function updatePinsPosition() {
+      if (!camera) return;
+      BUILDINGS.forEach((b, idx) => {
+        const el = document.getElementById('pin-' + idx);
+        if (!el) return;
+        const vec = new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z);
+        vec.project(camera);
+        if (vec.z > 1) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+        } else {
+          el.style.left = ((vec.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+          el.style.top = ((-vec.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+          el.style.opacity = introVisible ? '0' : '1';
+          el.style.pointerEvents = introVisible ? 'none' : 'auto';
+        }
+      });
+    }
+
+    function focusBuilding(idx, openModalNow = false) {
+      currentBuildingIdx = idx;
+      const b = BUILDINGS[idx];
+      autoRotate = false;
+
+      const card = document.getElementById('floating-card');
+      card.classList.remove('hidden');
+      document.getElementById('fc-icon').textContent = b.icon;
+      document.getElementById('fc-badge').textContent = b.badge;
+      document.getElementById('fc-title').textContent = b.title;
+      document.getElementById('fc-desc').textContent = b.desc;
+
+      document.querySelectorAll('.dock-btn').forEach((btn, i) => {
+        if (i === idx) {
+          btn.classList.add('bg-walnut-700', 'text-gilded-200', 'border', 'border-gilded-400/55');
+          btn.classList.remove('text-marble-200');
+        } else {
+          btn.classList.remove('bg-walnut-700', 'text-gilded-200', 'border', 'border-gilded-400/55');
+          btn.classList.add('text-marble-200');
+        }
+      });
+
+      if (camera) {
+        camTargetPos.set(b.camPos.x, b.camPos.y, b.camPos.z);
+        camLookAtTarget.set(b.lookAt.x, b.lookAt.y, b.lookAt.z);
+        isLerpingCamera = true;
+      }
+
+      if (openModalNow) openSection(b.section, b.subTab);
+    }
+
+    function resetOverview() {
+      camTargetPos.set(0, 12.5, 31);
+      camLookAtTarget.set(0, 5.2, -2.5);
+      isLerpingCamera = true;
+      autoRotate = true;
+    }
+
+    function toggleAutoRotate() {
+      autoRotate = !autoRotate;
+      document.getElementById('btn-autorotate').classList.toggle('text-gilded-300', autoRotate);
+    }
+
+    function cycleLighting() {
+      lightingMode = (lightingMode + 1) % 3;
+      const icon = document.getElementById('lighting-icon');
+      const label = document.getElementById('lighting-label');
+
+      if (lightingMode === 0) {
+        icon.textContent = '☀️'; label.textContent = 'Ánh Sáng Sảnh';
+        scene.background.setHex(0xDFD4C2);
+        scene.fog.color.setHex(0xDFD4C2);
+        sunLight.color.setHex(0xFFF8EB); sunLight.intensity = 1.15; sunLight.position.set(22, 34, 24);
+        hemiLight.intensity = 0.92; fillLight.intensity = 0.45; benchSpot.intensity = 0.35;
+        candleLights.forEach(l => l.intensity = 0.65);
+      } else if (lightingMode === 1) {
+        icon.textContent = '🕯️'; label.textContent = 'Hoàng Hôn Vàng';
+        scene.background.setHex(0xDFC7A7);
+        scene.fog.color.setHex(0xDFC7A7);
+        sunLight.color.setHex(0xF7B866); sunLight.intensity = 1.05; sunLight.position.set(-28, 18, 18);
+        hemiLight.intensity = 0.65; fillLight.intensity = 0.35; benchSpot.intensity = 0.85;
+        candleLights.forEach(l => l.intensity = 1.45);
+      } else {
+        icon.textContent = '🌙'; label.textContent = 'Phiên Tòa Đêm';
+        scene.background.setHex(0x160F0B);
+        scene.fog.color.setHex(0x160F0B);
+        sunLight.color.setHex(0xB9A082); sunLight.intensity = 0.36; sunLight.position.set(14, 26, 14);
+        hemiLight.intensity = 0.32; fillLight.intensity = 0.18; benchSpot.intensity = 1.65;
+        candleLights.forEach(l => l.intensity = 2.6);
+      }
+    }
+
+    let clockTick = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      clockTick += 0.06;
+
+      // Subtle warm candle flame shimmer
+      flameMeshes.forEach((f, idx) => {
+        const s = 0.92 + Math.sin(clockTick * 2.2 + idx * 1.3) * 0.12;
+        f.scale.set(1, s, 1);
+      });
+
+      // Presiding Judge gentle gavel double-tap animation
+      if (judgeArmPivot) {
+        const cycle = (clockTick * 0.32) % 6.283; // ~16s calm cycle with periodic gavel double-tap
+        let armX = -0.14; // calm resting angle above sound block
+        let tapImpulse = 0;
+
+        if (cycle < 0.7) {
+          // Gentle lift up
+          armX = -0.14 - 0.44 * Math.sin((cycle / 0.7) * Math.PI * 0.5);
+        } else if (cycle < 1.05) {
+          // Tap 1 down
+          const t = (cycle - 0.7) / 0.35;
+          armX = -0.58 + 0.64 * (t * t);
+          if (t > 0.82) tapImpulse = (t - 0.82) / 0.18;
+        } else if (cycle < 1.45) {
+          // Small bounce lift
+          const t = (cycle - 1.05) / 0.4;
+          armX = 0.06 - 0.42 * Math.sin(t * Math.PI * 0.5);
+        } else if (cycle < 1.8) {
+          // Tap 2 down
+          const t = (cycle - 1.45) / 0.35;
+          armX = -0.36 + 0.42 * (t * t);
+          if (t > 0.82) tapImpulse = (t - 0.82) / 0.18;
+        } else if (cycle < 2.4) {
+          // Return smoothly to rest
+          const t = (cycle - 1.8) / 0.6;
+          armX = 0.06 - 0.2 * (0.5 - 0.5 * Math.cos(t * Math.PI));
+        } else {
+          armX = -0.14 + Math.sin(clockTick * 0.7) * 0.025;
+        }
+
+        judgeArmPivot.rotation.x = armX;
+        if (judgeHead) {
+          judgeHead.rotation.y = Math.sin(clockTick * 0.35) * 0.12;
+          judgeHead.rotation.x = 0.06 + (tapImpulse > 0 ? 0.05 : Math.sin(clockTick * 0.5) * 0.025);
+        }
+        if (gavelRipple) {
+          if (tapImpulse > 0.15) {
+            gavelRipple.userData.life = 1.0;
+          }
+          if (gavelRipple.userData.life && gavelRipple.userData.life > 0) {
+            gavelRipple.userData.life = Math.max(0, gavelRipple.userData.life - 0.032);
+            const prog = 1 - gavelRipple.userData.life;
+            const sc = 1 + prog * 1.9;
+            gavelRipple.scale.set(sc, sc, 1);
+            gavelRipple.material.opacity = gavelRipple.userData.life * 0.85;
+          } else {
+            gavelRipple.material.opacity = 0;
+          }
+        }
+      }
+
+      // Judicial Police Officers calm upright breathing at attention
+      officerGroups.forEach(o => {
+        o.group.scale.y = 1 + Math.sin(clockTick * 0.85 + o.phase) * 0.008;
+      });
+
+      // Trial Advocates gentle speaking & listening gestures
+      lawyerAnims.forEach(l => {
+        l.arm.rotation.x = Math.sin(clockTick * 1.15 + l.phase) * 0.22 - 0.1;
+        l.arm.rotation.z = Math.cos(clockTick * 0.85 + l.phase) * 0.09;
+        l.head.rotation.y = Math.sin(clockTick * 0.55 + l.phase) * 0.14;
+      });
+
+      if (dustParticles) {
+        dustParticles.rotation.y += 0.0007;
+        const pos = dustParticles.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let y = pos.getY(i) + 0.008;
+          if (y > 18.5) y = 1.5;
+          pos.setY(i, y);
+        }
+        pos.needsUpdate = true;
+      }
+
+      if (isLerpingCamera) {
+        camera.position.lerp(camTargetPos, 0.055);
+        currentLookAt.lerp(camLookAtTarget, 0.055);
+        camera.lookAt(currentLookAt);
+        if (camera.position.distanceTo(camTargetPos) < 0.28) {
+          isLerpingCamera = false;
+          const off = camera.position.clone().sub(currentLookAt);
+          orbitRadius = off.length();
+          orbitPhi = Math.acos(Math.max(-1, Math.min(1, off.y / orbitRadius)));
+          orbitTheta = Math.atan2(off.x, off.z);
+        }
+      } else if (autoRotate) {
+        orbitTheta += 0.0012;
+        updateCameraFromOrbit();
+      }
+
+      updatePinsPosition();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      init3DCourtroom();
+    };
+  </script>
+</body>
+</html>
